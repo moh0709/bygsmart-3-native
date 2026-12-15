@@ -2,7 +2,6 @@
 // durable runtime for the platform: native device SQLite (expo-sqlite), wasm-SQLite over
 // OPFS on web, or an in-memory fallback where OPFS is unavailable. Screens never see it —
 // they get a Repository. The raw driver is exposed so the media queue can persist too.
-import { Platform } from 'react-native';
 import { InMemoryRepository } from '../memory';
 import { SqlRepository } from '../sql/sqlRepository';
 import { InMemoryOutbox } from '../outbox/memoryOutbox';
@@ -13,6 +12,7 @@ import type { SqlDriver } from '../sql/driver';
 import { SqlMediaQueue } from '../media/sqlMediaQueue';
 import { InMemoryMediaQueue } from '../media/memoryMediaQueue';
 import type { MediaQueue } from '../media/contract';
+import { openPlatformDriver } from './driverResolver';
 
 export interface OpenedDatabase {
   repo: Repository;
@@ -32,14 +32,9 @@ async function fromDriver(driver: SqlDriver, label: string): Promise<OpenedDatab
 }
 
 export async function openDatabase(name = 'bygsmart-app'): Promise<OpenedDatabase> {
-  if (Platform.OS !== 'web') {
-    const { openExpoSqliteDriver } = await import('../sql/expoSqliteDriver');
-    return fromDriver(await openExpoSqliteDriver(`${name}.db`), 'enhed (SQLite)');
-  }
-  const { opfsAvailable } = await import('../opfs/opfs');
-  if (opfsAvailable()) {
-    const { openWebSqlDriver } = await import('../sql/webSqlDriver');
-    return fromDriver(await openWebSqlDriver(`${name}.sqlite`), 'browser (OPFS SQLite)');
-  }
+  // Platform-split static import (driverResolver / .web) — no dynamic chunk (fixes the
+  // Hermes async-chunk parse error on device). Returns null ⇒ in-memory fallback.
+  const picked = await openPlatformDriver(name);
+  if (picked) return fromDriver(picked.driver, picked.label);
   return { repo: new InMemoryRepository(), outbox: new InMemoryOutbox(), media: new InMemoryMediaQueue(), label: 'hukommelse (web)' };
 }
