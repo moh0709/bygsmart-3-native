@@ -7,6 +7,7 @@ import {
   danishGreeting,
   formatDanishDate,
   firstNameOf,
+  formatDueChip,
 } from './selectors';
 import type { Row } from '../db';
 
@@ -115,5 +116,26 @@ describe('home header helpers', () => {
     expect(firstNameOf('Bo')).toBe('Bo');
     expect(firstNameOf('  ')).toBeUndefined();
     expect(firstNameOf(null)).toBeUndefined();
+  });
+});
+
+describe('formatDueChip', () => {
+  const now = new Date(2026, 7, 10, 12); // 10 Aug 2026
+  const at = (y: number, m: number, d: number): string => new Date(Date.UTC(y, m, d, 8)).toISOString();
+  it('flags overdue as danger', () => {
+    expect(formatDueChip(at(2026, 7, 8), now)).toEqual({ label: '2 dage siden', tone: 'danger' });
+    expect(formatDueChip(at(2026, 7, 9), now)).toEqual({ label: 'I går', tone: 'danger' });
+  });
+  it('flags today/tomorrow', () => {
+    expect(formatDueChip(at(2026, 7, 10), now)).toEqual({ label: 'I dag', tone: 'warning' });
+    expect(formatDueChip(at(2026, 7, 11), now)).toEqual({ label: 'I morgen', tone: 'neutral' });
+  });
+  it('shows near days and a date for far', () => {
+    expect(formatDueChip(at(2026, 7, 14), now)).toEqual({ label: 'om 4 dage', tone: 'neutral' });
+    expect(formatDueChip(at(2026, 8, 2), now)).toEqual({ label: '2. september', tone: 'neutral' });
+  });
+  it('returns null for empty/invalid', () => {
+    expect(formatDueChip(null, now)).toBeNull();
+    expect(formatDueChip('nope', now)).toBeNull();
   });
 });

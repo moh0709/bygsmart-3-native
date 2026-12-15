@@ -17,13 +17,16 @@ import {
   IconButton,
   HeroCard,
   StatCard,
+  ProgressBar,
+  Avatar,
+  initialsOf,
   useTheme,
 } from '@bygsmart/ui';
 import { useTranslation } from '@bygsmart/i18n';
 import { useData, useLiveRow, useLiveList, useWrite, newMutationId } from '../db/react';
 import { pickImage } from '../db/media/pickImage';
 import type { Row } from '../db';
-import { tasksForProject } from './selectors';
+import { tasksForProject, formatDueChip } from './selectors';
 
 export interface ProjectDetailScreenProps {
   projectId: string;
@@ -42,6 +45,11 @@ export function ProjectDetailScreen({ projectId, onBack }: ProjectDetailScreenPr
   const openCount = tasks.length - doneCount;
   const ratio = tasks.length > 0 ? doneCount / tasks.length : 0;
   const pct = Math.round(ratio * 100);
+  const now = new Date();
+  const team: string[] = Array.isArray(project?.team) ? (project!.team as string[]) : [];
+  const milestone = project?.milestone ? String(project.milestone) : null;
+  const health = typeof project?.health === 'number' ? (project.health as number) : null;
+  const healthTone = health == null ? 'primary' : health >= 70 ? 'success' : health >= 45 ? 'warning' : 'danger';
 
   const attach = async (task: Row): Promise<void> => {
     const picked = await pickImage();
@@ -129,6 +137,37 @@ export function ProjectDetailScreen({ projectId, onBack }: ProjectDetailScreenPr
                     </HStack>
                   </VStack>
                 ) : null}
+                {(team.length > 0 || milestone) ? (
+                  <HStack justify="space-between" align="center" gap="sm" style={{ marginTop: theme.spacing.xs }}>
+                    <HStack align="center">
+                      {team.slice(0, 4).map((n, i) => (
+                        <View
+                          key={`${n}-${i}`}
+                          style={{
+                            width: 26,
+                            height: 26,
+                            borderRadius: 13,
+                            backgroundColor: 'rgba(255,255,255,0.22)',
+                            borderWidth: 1,
+                            borderColor: 'rgba(255,255,255,0.55)',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            marginLeft: i === 0 ? 0 : -8,
+                          }}
+                        >
+                          <Text variant="caption" style={{ ...white, fontWeight: '700' }}>
+                            {initialsOf(n)}
+                          </Text>
+                        </View>
+                      ))}
+                    </HStack>
+                    {milestone ? (
+                      <Text variant="caption" style={whiteDim} numberOfLines={1}>
+                        {t('projectDetail.nextMilestone')}: {milestone}
+                      </Text>
+                    ) : null}
+                  </HStack>
+                ) : null}
               </VStack>
             </HeroCard>
 
@@ -138,6 +177,18 @@ export function ProjectDetailScreen({ projectId, onBack }: ProjectDetailScreenPr
                 <StatCard value={openCount} label={t('minDag.statOpen')} icon="clock" tone="warning" />
                 <StatCard value={doneCount} label={t('minDag.statDone')} icon="check" tone="success" />
               </HStack>
+            ) : null}
+
+            {health != null ? (
+              <Card>
+                <VStack gap="sm">
+                  <HStack justify="space-between" align="center">
+                    <Text variant="heading">{t('projectDetail.health')}</Text>
+                    <Badge label={`${health}%`} tone={healthTone} />
+                  </HStack>
+                  <ProgressBar value={health / 100} tone={healthTone} label={t('projectDetail.health')} />
+                </VStack>
+              </Card>
             ) : null}
 
             <Button title={t('projectDetail.addTask')} onPress={addTask} />
@@ -162,7 +213,13 @@ export function ProjectDetailScreen({ projectId, onBack }: ProjectDetailScreenPr
                         {i > 0 ? <Divider /> : null}
                         <HStack justify="space-between" align="center" gap="sm">
                           <Checkbox checked={done} onChange={(v) => toggle(task, v)} label={String(task.title)} />
-                          <HStack gap="sm" align="center">
+                          <HStack gap="xs" align="center">
+                            {!done &&
+                              (() => {
+                                const dc = formatDueChip(task.due_date as string, now);
+                                return dc ? <Badge label={dc.label} tone={dc.tone} /> : null;
+                              })()}
+                            {task.assignee ? <Avatar name={String(task.assignee)} size="xs" /> : null}
                             {attachmentCount(task) > 0 ? (
                               <Badge label={t('media.count', { count: attachmentCount(task) })} tone="neutral" />
                             ) : null}

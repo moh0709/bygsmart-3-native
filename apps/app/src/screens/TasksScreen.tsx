@@ -15,12 +15,13 @@ import {
   EmptyState,
   IconBubble,
   SegmentedControl,
+  Avatar,
   useTheme,
 } from '@bygsmart/ui';
 import { useTranslation } from '@bygsmart/i18n';
 import { useData, useLiveList, useWrite } from '../db/react';
 import type { Row } from '../db';
-import { groupTasksByProject } from './selectors';
+import { groupTasksByProject, formatDueChip } from './selectors';
 
 type TaskFilter = 'all' | 'open' | 'done';
 
@@ -38,6 +39,7 @@ export function TasksScreen(): React.JSX.Element {
       ? tasks
       : tasks.filter((tk) => (filter === 'done' ? tk.status === 'done' : tk.status !== 'done'));
   const groups = groupTasksByProject(filtered, projects);
+  const now = new Date();
 
   const toggle = (task: Row, done: boolean): void => {
     void write.upsert('tasks', { ...task, status: done ? 'done' : 'open' });
@@ -91,7 +93,15 @@ export function TasksScreen(): React.JSX.Element {
                         {i > 0 ? <Divider /> : null}
                         <HStack justify="space-between" align="center" gap="sm">
                           <Checkbox checked={done} onChange={(v) => toggle(task, v)} label={String(task.title)} />
-                          <Badge label={done ? t('tasks.done') : t('tasks.open')} tone={done ? 'success' : 'primary'} />
+                          <HStack gap="xs" align="center">
+                            {!done &&
+                              (() => {
+                                const dc = formatDueChip(task.due_date as string, now);
+                                return dc ? <Badge label={dc.label} tone={dc.tone} /> : null;
+                              })()}
+                            {task.assignee ? <Avatar name={String(task.assignee)} size="xs" /> : null}
+                            <Badge label={done ? t('tasks.done') : t('tasks.open')} tone={done ? 'success' : 'primary'} />
+                          </HStack>
                         </HStack>
                       </VStack>
                     );

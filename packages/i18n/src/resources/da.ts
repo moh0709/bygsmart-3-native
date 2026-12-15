@@ -146,6 +146,8 @@ export const da = {
   projectDetail: {
     tasksTitle: 'Opgaver',
     addTask: 'Tilføj opgave',
+    nextMilestone: 'Næste milepæl',
+    health: 'Projekt-sundhed',
     newTaskTitle: 'Ny opgave',
     notFound: 'Projekt ikke fundet',
   },

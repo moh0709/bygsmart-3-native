@@ -114,3 +114,24 @@ export function firstNameOf(fullName: string | null | undefined): string | undef
   const first = (fullName ?? '').trim().split(/\s+/)[0];
   return first || undefined;
 }
+
+// ─── Due-date chip ──────────────────────────────────────────────────────────────
+export type DueTone = 'danger' | 'warning' | 'neutral';
+export interface DueChip {
+  label: string;
+  tone: DueTone;
+}
+
+/** Short Danish deadline chip + tone: overdue=danger, today=warning, else neutral. */
+export function formatDueChip(dueISO: string | null | undefined, now: Date): DueChip | null {
+  if (!dueISO) return null;
+  const d = new Date(dueISO);
+  if (Number.isNaN(d.getTime())) return null;
+  const startOf = (x: Date): number => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
+  const days = Math.round((startOf(d) - startOf(now)) / 86400000);
+  if (days < 0) return { label: days === -1 ? 'I går' : `${-days} dage siden`, tone: 'danger' };
+  if (days === 0) return { label: 'I dag', tone: 'warning' };
+  if (days === 1) return { label: 'I morgen', tone: 'neutral' };
+  if (days <= 7) return { label: `om ${days} dage`, tone: 'neutral' };
+  return { label: `${d.getDate()}. ${DA_MONTHS[d.getMonth()]}`, tone: 'neutral' };
+}

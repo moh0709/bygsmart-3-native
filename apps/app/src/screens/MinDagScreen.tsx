@@ -22,7 +22,7 @@ import { useTranslation } from '@bygsmart/i18n';
 import { useOptionalSession } from '@bygsmart/api-client';
 import { useData, useLiveList, useWrite } from '../db/react';
 import type { Row } from '../db';
-import { openTasksWithProject, danishGreeting, formatDanishDate, firstNameOf } from './selectors';
+import { openTasksWithProject, danishGreeting, formatDanishDate, firstNameOf, formatDueChip } from './selectors';
 import { SyncBar } from './SyncBar';
 import { ConflictBanner } from './ConflictBanner';
 
@@ -109,12 +109,19 @@ export function MinDagScreen({
                       title={String(o.task.title)}
                       subtitle={o.projectName ?? t('tasks.noProject')}
                       trailing={
-                        <IconButton
-                          icon="✓"
-                          accessibilityLabel={t('tasks.markDone')}
-                          variant="filled"
-                          onPress={() => markDone(o.task)}
-                        />
+                        <HStack gap="xs" align="center">
+                          {(() => {
+                            const due = formatDueChip(o.task.due_date as string, now);
+                            return due ? <Badge label={due.label} tone={due.tone} /> : null;
+                          })()}
+                          {o.task.assignee ? <Avatar name={String(o.task.assignee)} size="xs" /> : null}
+                          <IconButton
+                            icon="✓"
+                            accessibilityLabel={t('tasks.markDone')}
+                            variant="filled"
+                            onPress={() => markDone(o.task)}
+                          />
+                        </HStack>
                       }
                     />
                   </VStack>

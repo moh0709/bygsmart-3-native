@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from './Text';
 
-export type AvatarSize = 'sm' | 'md' | 'lg';
+export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg';
 
 export interface AvatarProps {
   /** Full name; initials are derived from it. */
@@ -11,6 +11,7 @@ export interface AvatarProps {
 }
 
 const DIMEN: Record<AvatarSize, { box: number; font: number }> = {
+  xs: { box: 24, font: 10 },
   sm: { box: 32, font: 13 },
   md: { box: 44, font: 16 },
   lg: { box: 64, font: 22 },
