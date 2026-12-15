@@ -14,6 +14,7 @@ import {
   ProgressBar,
   EmptyState,
   IconBubble,
+  Skeleton,
   useTheme,
   type BubbleTone,
 } from '@bygsmart/ui';
@@ -71,7 +72,23 @@ export function ProjectsScreen({ onOpenProject }: ProjectsScreenProps = {}): Rea
           />
         </HStack>
 
-        {!hydration.ready ? <ProgressBar value={hydration.progress} label={t('projects.syncing')} /> : null}
+        {!hydration.ready ? (
+          <VStack gap="md">
+            <ProgressBar value={hydration.progress} label={t('projects.syncing')} />
+            {[0, 1, 2].map((i) => (
+              <Card key={i} flat>
+                <HStack gap="md" align="center">
+                  <Skeleton width={44} height={44} radius={10} />
+                  <VStack gap="xs" flex={1}>
+                    <Skeleton width="60%" height={16} />
+                    <Skeleton width="100%" height={8} radius={999} />
+                    <Skeleton width="40%" height={11} />
+                  </VStack>
+                </HStack>
+              </Card>
+            ))}
+          </VStack>
+        ) : null}
 
         <Button title={t('projects.newProject')} onPress={addProject} />
 

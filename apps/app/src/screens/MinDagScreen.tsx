@@ -2,7 +2,8 @@
 // greeting header, a "Mit overblik" KPI grid (gradient icon bubbles), then the day's tasks
 // in an elevated card. The data path is unchanged (reactive reads + optimistic done through
 // useWrite/outbox). AR-05: ui/i18n/api-client/db only.
-import { ScrollView } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import {
   Screen,
   VStack,
@@ -12,6 +13,8 @@ import {
   Badge,
   Avatar,
   StatCard,
+  HeroCard,
+  SegmentedControl,
   IconButton,
   ListItem,
   Divider,
@@ -50,6 +53,7 @@ export function MinDagScreen({
 
   const doneCount = tasks.filter((task) => task.status === 'done').length;
   const openCount = tasks.length - doneCount;
+  const [mode, setMode] = useState<'management' | 'worker'>('management');
 
   const markDone = (task: Row): void => {
     void write.upsert('tasks', { ...task, status: 'done' });
@@ -74,21 +78,54 @@ export function MinDagScreen({
         <SyncBar />
         <ConflictBanner />
 
-        {/* Mit overblik — KPI grid with gradient icon bubbles */}
-        <VStack gap="sm">
-          <Text variant="heading">{t('minDag.overview')}</Text>
-          <HStack gap="sm">
-            <StatCard value={projects.length} label={t('minDag.statProjects')} icon="folder" tone="brand" onPress={onOpenProjects} />
-            <StatCard value={openCount} label={t('minDag.statOpen')} icon="clock" tone="warning" onPress={onOpenTasks} />
-          </HStack>
-          <HStack gap="sm">
-            <StatCard value={doneCount} label={t('minDag.statDone')} icon="check" tone="success" onPress={onOpenTasks} />
-            <StatCard value={tasks.length} label={t('minDag.statTotal')} icon="tasks" tone="info" onPress={onOpenTasks} />
-          </HStack>
-        </VStack>
+        <SegmentedControl<'management' | 'worker'>
+          segments={[
+            { value: 'management', label: t('minDag.modeManagement') },
+            { value: 'worker', label: t('minDag.modeWorker') },
+          ]}
+          value={mode}
+          onChange={setMode}
+        />
 
-        {/* Dagens opgaver */}
-        {open.length === 0 ? (
+        {mode === 'management' ? (
+          <>
+            {/* Mit overblik — KPI grid with gradient icon bubbles */}
+            <VStack gap="sm">
+              <Text variant="heading">{t('minDag.overview')}</Text>
+              <HStack gap="sm">
+                <StatCard value={projects.length} label={t('minDag.statProjects')} icon="folder" tone="brand" onPress={onOpenProjects} />
+                <StatCard value={openCount} label={t('minDag.statOpen')} icon="clock" tone="warning" onPress={onOpenTasks} />
+              </HStack>
+              <HStack gap="sm">
+                <StatCard value={doneCount} label={t('minDag.statDone')} icon="check" tone="success" onPress={onOpenTasks} />
+                <StatCard value={tasks.length} label={t('minDag.statTotal')} icon="tasks" tone="info" onPress={onOpenTasks} />
+              </HStack>
+            </VStack>
+
+            {/* AI briefing — coming soon (no AI backend in 3.0 yet) */}
+            <HeroCard variant="ai">
+              <HStack justify="space-between" align="center" gap="sm">
+                <VStack gap="none" flex={1}>
+                  <Text variant="heading" style={{ color: '#FFFFFF' }}>
+                    {t('minDag.aiTitle')}
+                  </Text>
+                  <Text variant="caption" style={{ color: 'rgba(255,255,255,0.85)' }}>
+                    {t('minDag.aiBody')}
+                  </Text>
+                </VStack>
+                <View style={{ backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: theme.radii.pill, paddingHorizontal: theme.spacing.sm, paddingVertical: 3 }}>
+                  <Text variant="caption" style={{ color: '#FFFFFF', fontWeight: '700' }}>
+                    {t('minDag.comingSoon')}
+                  </Text>
+                </View>
+              </HStack>
+            </HeroCard>
+          </>
+        ) : null}
+
+        {/* Dagens opgaver — worker mode */}
+        {mode === 'worker' ? (
+          open.length === 0 ? (
           <EmptyState
             title={hydration.ready ? t('minDag.allDoneTitle') : t('projects.syncing')}
             description={hydration.ready ? t('minDag.allDoneBody') : ''}
@@ -129,7 +166,8 @@ export function MinDagScreen({
               </VStack>
             </Card>
           </VStack>
-        )}
+          )
+        ) : null}
       </ScrollView>
     </Screen>
   );

@@ -51,6 +51,7 @@ function Shell() {
     <NavShell
       items={nav}
       activeKey={activeKey}
+      centerAction={{ icon: 'plus', label: t('nav.create'), onPress: () => router.navigate('/projects' as Href) }}
       onSelect={(key) => {
         const item = nav.find((n) => n.key === key);
         if (item) router.navigate(item.route);

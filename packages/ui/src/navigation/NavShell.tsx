@@ -2,6 +2,7 @@ import { type ReactNode } from 'react';
 import { View, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
+import { elevate } from '../theme/elevation';
 import { useBreakpoint } from '../hooks/useBreakpoint';
 import { Text } from '../primitives/Text';
 import { Icon } from '../icons/Icon';
@@ -13,10 +14,18 @@ export interface NavItem {
   icon: string;
 }
 
+/** Raised center action (the 2.1 bottom-nav FAB) — a primary create/capture entry point. */
+export interface NavCenterAction {
+  icon: string;
+  label: string;
+  onPress: () => void;
+}
+
 export interface NavShellProps {
   items: NavItem[];
   activeKey: string;
   onSelect: (key: string) => void;
+  centerAction?: NavCenterAction;
   children: ReactNode;
 }
 
@@ -27,10 +36,11 @@ export interface NavShellProps {
  *  - desktop → rail with labels
  * Registry-driven: `items` come from the module registry (packages/core) in P5.
  */
-export function NavShell({ items, activeKey, onSelect, children }: NavShellProps) {
+export function NavShell({ items, activeKey, onSelect, centerAction, children }: NavShellProps) {
   const t = useTheme();
   const { isTabletUp, isDesktop } = useBreakpoint();
   const insets = useSafeAreaInsets();
+  const mid = Math.ceil(items.length / 2);
 
   if (isTabletUp) {
     return (
@@ -69,9 +79,40 @@ export function NavShell({ items, activeKey, onSelect, children }: NavShellProps
           borderTopColor: t.colors.border,
         }}
       >
-        {items.map((it) => (
+        {(centerAction ? items.slice(0, mid) : items).map((it) => (
           <NavButton key={it.key} item={it} active={it.key === activeKey} expanded orientation="tab" onPress={() => onSelect(it.key)} />
         ))}
+        {centerAction ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={centerAction.label}
+            onPress={centerAction.onPress}
+            style={{
+              width: 54,
+              height: 54,
+              borderRadius: 27,
+              marginTop: -18,
+              marginHorizontal: t.spacing.xs,
+              backgroundColor: t.colors.primary,
+              borderWidth: 4,
+              borderColor: t.colors.surface,
+              alignItems: 'center',
+              justifyContent: 'center',
+              ...elevate({ shadowColor: t.colors.primary, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.4, shadowRadius: 12, elevation: 6 }),
+            }}
+          >
+            {isIconName(centerAction.icon) ? (
+              <Icon name={centerAction.icon} size={26} tint={t.colors.primaryText} />
+            ) : (
+              <Text style={{ fontSize: 24, color: t.colors.primaryText }}>{centerAction.icon}</Text>
+            )}
+          </Pressable>
+        ) : null}
+        {centerAction
+          ? items.slice(mid).map((it) => (
+              <NavButton key={it.key} item={it} active={it.key === activeKey} expanded orientation="tab" onPress={() => onSelect(it.key)} />
+            ))
+          : null}
       </View>
     </View>
   );
