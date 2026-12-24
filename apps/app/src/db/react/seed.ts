@@ -24,10 +24,23 @@ const TASKS: Row[] = [
   { id: 't5', updated_at: iso(4), title: 'Støbe sokkel', project_id: 'p2', status: 'done', due_date: due(-1), assignee: 'Bo Clausen' },
 ];
 
-const DATA: Record<string, Row[]> = { projects: PROJECTS, tasks: TASKS };
+// Time entries (Tidsregistrering) — dated to the last few days so the day-grouped list
+// always has a "today" header in the demo. Offline seed uses a stable demo user id/name.
+const ymd = (n: number): string => new Date(Date.now() + n * DAY).toISOString().slice(0, 10);
+const SEED_USER = 'demo-user';
+const SEED_USER_NAME = 'Demo Bruger';
+
+const TIME_ENTRIES: Row[] = [
+  { id: 'te1', updated_at: iso(5), date: ymd(0), hours: 4.5, project_id: 'p1', task_id: 't1', user_id: SEED_USER, user_name: SEED_USER_NAME, description: 'Fundament, forskalling' },
+  { id: 'te2', updated_at: iso(5), date: ymd(0), hours: 3, project_id: 'p2', task_id: 't4', user_id: SEED_USER, user_name: SEED_USER_NAME, description: 'Udgravning terrasse' },
+  { id: 'te3', updated_at: iso(5), date: ymd(-1), hours: 7.5, project_id: 'p1', task_id: 't2', user_id: SEED_USER, user_name: SEED_USER_NAME, description: 'Rejse spær' },
+  { id: 'te4', updated_at: iso(5), date: ymd(-2), hours: 8, project_id: 'p2', user_id: SEED_USER, user_name: SEED_USER_NAME, description: 'Sokkel' },
+];
+
+const DATA: Record<string, Row[]> = { projects: PROJECTS, tasks: TASKS, time_entries: TIME_ENTRIES };
 
 /** Entities the seed (and the first screens) hydrate. */
-export const SEED_ENTITIES = ['projects', 'tasks'];
+export const SEED_ENTITIES = ['projects', 'tasks', 'time_entries'];
 
 /** One page per entity, then done — mirrors the server's PullPage shape. */
 export function makeSeedSource(): PullSource {

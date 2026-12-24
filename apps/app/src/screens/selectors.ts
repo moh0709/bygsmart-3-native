@@ -115,6 +115,60 @@ export function firstNameOf(fullName: string | null | undefined): string | undef
   return first || undefined;
 }
 
+// ─── Tidsregistrering (time entries) ────────────────────────────────────────────
+// A time entry: { id, date (YYYY-MM-DD), hours (number), project_id?, task_id?, description? }.
+
+/** Danish decimal hours, e.g. 7.5 → "7,5 t", 8 → "8 t". */
+export function formatHours(hours: number): string {
+  const n = Math.round(hours * 100) / 100;
+  const s = Number.isInteger(n) ? String(n) : String(n).replace('.', ',');
+  return `${s} t`;
+}
+
+/** Sum the `hours` of a set of entries (non-numeric hours count as 0). */
+export function sumHours(entries: Row[]): number {
+  return entries.reduce((acc, e) => acc + (typeof e.hours === 'number' ? e.hours : Number(e.hours) || 0), 0);
+}
+
+/** "Torsdag 24. december" from a YYYY-MM-DD date string (local midnight). */
+export function formatDanishDay(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return dateStr;
+  const date = new Date(y, m - 1, d);
+  return `${DA_WEEKDAYS[date.getDay()]} ${d}. ${DA_MONTHS[m - 1]}`;
+}
+
+export interface TimeDayGroup {
+  /** The YYYY-MM-DD key. */
+  date: string;
+  /** Danish day label for the header. */
+  label: string;
+  entries: Row[];
+  /** Total hours logged that day. */
+  hours: number;
+}
+
+/**
+ * Group time entries by their `date`, newest day first, entries within a day in input
+ * order. Each group carries the day's total hours. Entries without a date are dropped.
+ */
+export function groupTimeByDate(entries: Row[]): TimeDayGroup[] {
+  const byDate = new Map<string, Row[]>();
+  for (const e of entries) {
+    const date = typeof e.date === 'string' ? e.date : '';
+    if (!date) continue;
+    const list = byDate.get(date);
+    if (list) list.push(e);
+    else byDate.set(date, [e]);
+  }
+  return [...byDate.keys()]
+    .sort((a, b) => (a < b ? 1 : a > b ? -1 : 0))
+    .map((date) => {
+      const list = byDate.get(date)!;
+      return { date, label: formatDanishDay(date), entries: list, hours: sumHours(list) };
+    });
+}
+
 // ─── Due-date chip ──────────────────────────────────────────────────────────────
 export type DueTone = 'danger' | 'warning' | 'neutral';
 export interface DueChip {

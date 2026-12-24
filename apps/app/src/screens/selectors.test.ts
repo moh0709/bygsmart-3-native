@@ -8,8 +8,54 @@ import {
   formatDanishDate,
   firstNameOf,
   formatDueChip,
+  formatHours,
+  sumHours,
+  formatDanishDay,
+  groupTimeByDate,
 } from './selectors';
 import type { Row } from '../db';
+
+const te = (id: string, date: string, hours: number, project_id = 'p1'): Row => ({
+  id,
+  updated_at: '2026-08-01T00:00:00Z',
+  date,
+  hours,
+  project_id,
+});
+
+describe('time selectors', () => {
+  it('formatHours renders Danish decimal comma', () => {
+    expect(formatHours(8)).toBe('8 t');
+    expect(formatHours(7.5)).toBe('7,5 t');
+    expect(formatHours(0.25)).toBe('0,25 t');
+  });
+
+  it('sumHours totals numeric and string hours', () => {
+    expect(sumHours([te('e1', '2026-12-24', 3), te('e2', '2026-12-24', 4.5)])).toBe(7.5);
+    expect(sumHours([{ id: 'x', updated_at: '', date: '2026-12-24', hours: '2' } as Row])).toBe(2);
+  });
+
+  it('formatDanishDay labels a YYYY-MM-DD string', () => {
+    expect(formatDanishDay('2026-12-24')).toBe('Torsdag 24. december');
+  });
+
+  it('groupTimeByDate groups newest-first with per-day totals', () => {
+    const out = groupTimeByDate([
+      te('e1', '2026-12-22', 4),
+      te('e2', '2026-12-24', 3),
+      te('e3', '2026-12-24', 5),
+    ]);
+    expect(out.map((g) => g.date)).toEqual(['2026-12-24', '2026-12-22']);
+    expect(out[0]).toMatchObject({ hours: 8, label: 'Torsdag 24. december' });
+    expect(out[0].entries).toHaveLength(2);
+    expect(out[1]).toMatchObject({ hours: 4 });
+  });
+
+  it('groupTimeByDate drops entries without a date', () => {
+    const out = groupTimeByDate([{ id: 'e1', updated_at: '', hours: 2 } as Row]);
+    expect(out).toEqual([]);
+  });
+});
 
 const p = (id: string, name: string): Row => ({ id, updated_at: '2026-08-01T00:00:00Z', name });
 const t = (id: string, project_id: string, status: string): Row => ({ id, updated_at: '2026-08-01T00:00:00Z', project_id, status });

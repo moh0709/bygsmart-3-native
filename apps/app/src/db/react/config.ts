@@ -8,4 +8,4 @@ export function readSyncBaseUrl(): string | null {
 }
 
 /** Entities the current screens pull. Full 23-entity hydration comes with more screens. */
-export const SYNC_ENTITIES = ['projects', 'tasks'];
+export const SYNC_ENTITIES = ['projects', 'tasks', 'time_entries'];
