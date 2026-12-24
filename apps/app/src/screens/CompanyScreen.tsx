@@ -7,7 +7,7 @@ import { Screen, VStack, HStack, Text, Card, Button, TextField, EmptyState, Spin
 import { useTranslation } from '@bygsmart/i18n';
 import { useData, useLiveList, useWrite } from '../db/react';
 import type { Row } from '../db';
-import { companyGap, myCompanies, parseCompany, type CompanyFields } from './company';
+import { companyGap, companyInput, myCompanies, parseCompany, type CompanyFields, type CompanyInput } from './company';
 
 /** With `companyId` only that company is shown: the sender of the quote the user came from. */
 export function CompanyScreen({ companyId, onBack }: { companyId?: string; onBack?: () => void }): React.JSX.Element {
@@ -86,10 +86,11 @@ function CompanyCard({ company, canEdit }: { company: Row; canEdit: boolean }): 
   );
 }
 
-/** The top of the quote PDF: name, address and CVR above the blue rule. */
+/** The top of the quote PDF: name, address, CVR and who to contact, above the blue rule. */
 function Letterhead({ company }: { company: Row }): React.JSX.Element {
   const { t } = useTranslation();
   const theme = useTheme();
+  const { contact_name, contact_phone, contact_email } = companyInput(company);
   return (
     <VStack gap="md">
       <HStack justify="space-between" align="flex-start" gap="md">
@@ -101,6 +102,11 @@ function Letterhead({ company }: { company: Row }): React.JSX.Element {
           <Text variant="label" color={company.cvr ? 'textSecondary' : 'warningStrong'}>
             {company.cvr ? `CVR ${String(company.cvr)}` : t('company.noCvr')}
           </Text>
+          {[contact_name, contact_phone, contact_email].filter(Boolean).map((line) => (
+            <Text key={line} variant="label" color="textSecondary">
+              {line}
+            </Text>
+          ))}
         </VStack>
         <Text variant="heading" accessibilityRole="text" color="textTertiary">
           {t('company.sampleTitle')}
@@ -121,11 +127,13 @@ function CompanyForm({
   onCancel: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation();
-  const [name, setName] = useState(String(company.name));
-  const [cvr, setCvr] = useState(company.cvr ? String(company.cvr) : '');
-  const [address, setAddress] = useState(company.address ? String(company.address) : '');
+  const [input, setInput] = useState(() => companyInput(company));
+  const field = (key: keyof CompanyInput): { value: string; onChangeText: (v: string) => void } => ({
+    value: input[key],
+    onChangeText: (v) => setInput((prev) => ({ ...prev, [key]: v })),
+  });
   const [tried, setTried] = useState(false);
-  const parsed = parseCompany({ name, cvr, address });
+  const parsed = parseCompany(input);
   const bad = tried && !('fields' in parsed) ? parsed : null;
 
   const save = (): void => {
@@ -137,15 +145,13 @@ function CompanyForm({
     <VStack gap="md">
       <TextField
         label={t('company.name')}
-        value={name}
-        onChangeText={setName}
+        {...field('name')}
         maxLength={120}
         error={bad?.badName ? t('company.needName') : undefined}
       />
       <TextField
         label={t('company.cvr')}
-        value={cvr}
-        onChangeText={setCvr}
+        {...field('cvr')}
         keyboardType="number-pad"
         maxLength={20}
         placeholder="12345678"
@@ -153,10 +159,33 @@ function CompanyForm({
       />
       <TextField
         label={t('company.address')}
-        value={address}
-        onChangeText={setAddress}
+        {...field('address')}
         maxLength={200}
         placeholder={t('company.addressPlaceholder')}
+      />
+      <VStack gap="xs">
+        <Text variant="heading">{t('company.contact.title')}</Text>
+        <Text variant="label" color="textSecondary">
+          {t('company.contact.intro')}
+        </Text>
+      </VStack>
+      <TextField label={t('company.contact.name')} {...field('contact_name')} maxLength={120} autoComplete="name" />
+      <TextField
+        label={t('company.contact.phone')}
+        {...field('contact_phone')}
+        maxLength={40}
+        keyboardType="phone-pad"
+        autoComplete="tel"
+      />
+      <TextField
+        label={t('company.contact.email')}
+        {...field('contact_email')}
+        maxLength={200}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        error={bad?.badEmail ? t('company.contact.needEmail') : undefined}
       />
       <HStack gap="sm">
         <Button title={t('company.save')} onPress={save} style={{ flex: 1 }} />

@@ -128,5 +128,34 @@ async function seed() {
       // no overlap between O's and X's visible orgs (each only sees their own)
       expect(oOrgs.filter((id) => xOrgs.includes(id))).toHaveLength(0);
     });
+
+    it('an owner can save contact details, but not give the company paid access or storage', async () => {
+      const columns = 'id, contact_name, contact_phone, contact_email, grandfathered, storage_allowance_gb, storage_subscription_id, created_by';
+      const before = (await db(O).from('organizations').select(columns).single()).data!;
+      const contact = { contact_name: 'Jens', contact_phone: '12 34 56 78', contact_email: 'jens@murer.example' };
+      const paid = {
+        grandfathered: !before.grandfathered,
+        storage_allowance_gb: 5000,
+        storage_subscription_id: 'sub_x',
+        created_by: X,
+      };
+      const saved = await db(O).from('organizations').update({ ...contact, ...paid }).eq('id', before.id).select(columns).single();
+      expect(saved.error).toBeNull();
+      expect(saved.data).toEqual({ ...before, ...contact });
+
+      const other = await db(X).from('organizations').update(contact).eq('id', before.id).select('id');
+      expect(other.data).toEqual([]);
+    });
+
+    it('the server can still change storage', async () => {
+      const c = new Client({ connectionString: DB_URL });
+      await c.connect();
+      try {
+        const res = await c.query('UPDATE public.organizations SET storage_allowance_gb = 50 WHERE created_by = $1 RETURNING storage_allowance_gb', [O]);
+        expect(res.rows.map((r: { storage_allowance_gb: number }) => Number(r.storage_allowance_gb))).toEqual([50]);
+      } finally {
+        await c.end();
+      }
+    });
   });
 });

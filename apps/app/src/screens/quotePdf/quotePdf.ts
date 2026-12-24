@@ -47,7 +47,14 @@ export interface QuotePdfInput {
   totals: QuoteTotals;
   client: string | null;
   project: { name: string | null; number: string | null; address: string | null };
-  sender: { name: string; cvr: string | null; address: string | null };
+  sender: {
+    name: string;
+    cvr: string | null;
+    address: string | null;
+    contactName: string | null;
+    contactPhone: string | null;
+    contactEmail: string | null;
+  };
   lines: { kind: string; description: string; quantity: number; unit: string | null; unitPrice: number; total: number }[];
 }
 
@@ -68,7 +75,14 @@ export function quotePdfInput(quote: Row, lines: Row[], project: Row, org: Row):
     totals: quoteTotals(lines, vatRate),
     client: text(quote.client_name) ?? text(project.client_name),
     project: { name: text(project.name), number: text(project.project_number), address: text(project.address) },
-    sender: { name: String(org.name), cvr: text(org.cvr), address: text(org.address) },
+    sender: {
+      name: String(org.name),
+      cvr: text(org.cvr),
+      address: text(org.address),
+      contactName: text(org.contact_name),
+      contactPhone: text(org.contact_phone),
+      contactEmail: text(org.contact_email),
+    },
     lines: lines.map((l) => ({
       kind: String(l.kind),
       description: String(l.description),
@@ -127,6 +141,7 @@ function drawLetterhead(doc: jsPDF, cursor: Cursor, q: QuotePdfInput): void {
   const contact = [
     ...(q.sender.address ? wrapText(doc, q.sender.address, half, SMALL).slice(0, 4) : []),
     ...(q.sender.cvr ? [`CVR ${q.sender.cvr}`] : []),
+    ...[q.sender.contactName, q.sender.contactPhone, q.sender.contactEmail].flatMap((v) => (v ? wrapText(doc, v, half, SMALL).slice(0, 2) : [])),
   ];
   for (const line of contact) {
     drawText(doc, line, MARGIN, left, SMALL);
@@ -341,13 +356,19 @@ function drawNotes(doc: jsPDF, cursor: Cursor, notes: string): void {
   drawParagraph(doc, cursor, notes, { size: 9.5, lineHeight: 13.5 });
 }
 
+/** "Jens Murer på 12 34 56 78 eller jens@…", or as much of that as is known. */
+function contactText({ contactName, contactPhone, contactEmail }: QuotePdfInput['sender']): string {
+  const ways = [contactPhone, contactEmail].filter(Boolean).join(' eller ');
+  return `${contactName ?? 'os'}${ways ? ` på ${ways}` : ''}`;
+}
+
 /** The document ends on the answer it asks for. Returns the page it landed on. */
 function drawApproval(doc: jsPDF, cursor: Cursor, q: QuotePdfInput): number {
   // Says what is being agreed to, because the signature can land on a page of its own.
   const lines = [
     `Med din underskrift siger du ja til tilbud ${q.number} på ${formatKr(q.totals.total)}${q.vatRate > 0 ? ' inkl. moms.' : ''}`,
     `Send det underskrevne tilbud til ${q.sender.name}${q.validUntil ? ` senest ${daDate(q.validUntil)}` : ''}.`,
-    'Skal noget ændres, så kontakt os, før du skriver under.',
+    `Skal noget ændres, så kontakt ${contactText(q.sender)}, før du skriver under.`,
   ].flatMap((line) => wrapText(doc, line, CONTENT_W, { size: 9.5 }));
   const height = 34 + lines.length * 13.5 + 54;
   cursor.y += 12;

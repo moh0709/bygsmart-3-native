@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Row } from '../db';
-import { companyGap, myCompanies, normalizeCvr, parseCompany } from './company';
+import { companyGap, companyInput, myCompanies, normalizeCvr, parseCompany } from './company';
 
 const row = (id: string, extra: Record<string, unknown> = {}): Row => ({ id, updated_at: 'v', ...extra });
 const member = (id: string, org_id: string, extra: Record<string, unknown> = {}): Row =>
@@ -38,20 +38,35 @@ describe('whose company, and who may edit it', () => {
 });
 
 describe('what may be saved', () => {
-  const input = { name: 'Demo Byg ApS', cvr: '12345678', address: 'Demovej 1, 8000 Aarhus C' };
+  const input = {
+    name: 'Demo Byg ApS', cvr: '12345678', address: 'Demovej 1, 8000 Aarhus C',
+    contact_name: 'Jens Murer', contact_phone: '+45 12 34 56 78', contact_email: 'jens@murer.example',
+  };
 
   it('accepts a CVR number as it is printed on an invoice', () => {
     for (const cvr of ['12345678', '12 34 56 78', 'DK12345678', 'dk-12 34 56 78']) expect(normalizeCvr(cvr), cvr).toBe('12345678');
     expect(parseCompany({ ...input, name: ' Demo Byg ApS ', cvr: 'DK 12 34 56 78' })).toEqual({ fields: input });
   });
 
-  it('stores empty CVR and address as nothing, not as blank text', () => {
-    expect(parseCompany({ ...input, cvr: '', address: '  ' })).toEqual({ fields: { name: input.name, cvr: null, address: null } });
+  it('stores empty fields as nothing, not as blank text', () => {
+    const blank = { cvr: '', address: '  ', contact_name: ' ', contact_phone: '', contact_email: ' ' };
+    expect(parseCompany({ ...input, ...blank })).toEqual({
+      fields: { name: input.name, cvr: null, address: null, contact_name: null, contact_phone: null, contact_email: null },
+    });
   });
 
-  it('points out a missing name and a CVR number that is not 8 digits', () => {
-    expect(parseCompany({ ...input, name: ' x ' })).toEqual({ badName: true, badCvr: false });
-    for (const cvr of ['1234567', '123456789', '1234567a']) expect(parseCompany({ ...input, cvr }), cvr).toEqual({ badName: false, badCvr: true });
+  it('points out a missing name, a CVR number that is not 8 digits and a broken e-mail', () => {
+    const fine = { badName: false, badCvr: false, badEmail: false };
+    expect(parseCompany({ ...input, name: ' x ' })).toEqual({ ...fine, badName: true });
+    for (const cvr of ['1234567', '123456789', '1234567a']) expect(parseCompany({ ...input, cvr }), cvr).toEqual({ ...fine, badCvr: true });
+    for (const contact_email of ['jens', 'jens@firma', 'jens @firma.example']) {
+      expect(parseCompany({ ...input, contact_email }), contact_email).toEqual({ ...fine, badEmail: true });
+    }
+  });
+
+  it('opens a stored company as the text it was saved from', () => {
+    expect(companyInput(row('a', { ...input }))).toEqual(input);
+    expect(companyInput(row('a', { name: 'A', cvr: null })).cvr).toBe('');
   });
 });
 

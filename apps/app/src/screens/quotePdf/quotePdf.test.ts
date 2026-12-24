@@ -41,6 +41,21 @@ describe('the quote PDF', () => {
     }
   });
 
+  it('tells the customer who to contact, at the top and before they sign', () => {
+    const contact = { contact_name: 'Jens Murer', contact_phone: '12 34 56 78', contact_email: 'jens@murer.example' };
+    const lastWords = (over: Partial<Row>): string => {
+      const { drawn } = render(quote, [line(1)], project, { ...org, ...over });
+      const all = drawn.map((d) => d.text).join(' ');
+      return /Skal noget ændres.*?skriver under\./.exec(all)![0];
+    };
+    const top = render(quote, [line(1)], project, { ...org, ...contact }).drawn.filter((d) => d.page === 1 && d.y < 130).map((d) => d.text);
+    expect(top).toEqual(expect.arrayContaining(['Jens Murer', '12 34 56 78', 'jens@murer.example']));
+    expect(lastWords(contact)).toBe('Skal noget ændres, så kontakt Jens Murer på 12 34 56 78 eller jens@murer.example, før du skriver under.');
+    expect(lastWords({ contact_phone: '12 34 56 78' })).toBe('Skal noget ændres, så kontakt os på 12 34 56 78, før du skriver under.');
+    expect(lastWords({ contact_name: 'Jens Murer' })).toBe('Skal noget ændres, så kontakt Jens Murer, før du skriver under.');
+    expect(lastWords({})).toBe('Skal noget ændres, så kontakt os, før du skriver under.');
+  });
+
   it('charges the same total as the screen: up front, in the totals and where they sign', () => {
     const { drawn, has } = render(quote, [line(1), line(2)]);
     const total = printable(formatKr(500));
