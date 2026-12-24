@@ -104,6 +104,14 @@ export const da = {
     confirmSent: 'BygSmart sender ikke tilbuddet for dig. Når det er markeret som sendt, kan det ikke længere ændres.',
     delete: 'Slet tilbud',
     confirmDelete: 'Tilbuddet og alle dets linjer bliver slettet.',
+    pdf: {
+      show: 'Vis PDF',
+      share: 'Del eller gem',
+      failed: 'PDF’en kunne ikke åbnes. Prøv igen.',
+      noCompany: 'PDF kan ikke laves endnu: Projektet er ikke knyttet til en virksomhed, så tilbuddet mangler en afsender.',
+      companyMissing:
+        'PDF kan ikke laves endnu: Virksomhedens oplysninger er ikke på enheden. De hentes, når du er online og er medlem af virksomheden.',
+    },
   },
   states: {
     offlineTitle: 'Offline',
@@ -181,6 +189,8 @@ export const da = {
     synced: 'Synkroniseret',
     syncing: 'Synkroniserer…',
     error: 'Synk-fejl',
+    onDevice: 'Gemt på enheden',
+    notFetched: 'Ingen forbindelse. Dine data er ikke hentet endnu.',
     pending: '{{count}} i kø',
     failed: '{{count}} kunne ikke gemmes på serveren, prøver igen',
     now: 'Synk nu',

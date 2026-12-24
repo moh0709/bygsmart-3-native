@@ -67,13 +67,13 @@ describe('createHttpMutationTransport', () => {
 
   it('throws a status-only error when the error body is not JSON', async () => {
     const fetchFn = vi.fn(
-      async () => ({ ok: false, status: 502, json: async () => { throw new Error('not json'); } }) as unknown as Response,
+      async () => ({ ok: false, status: 500, json: async () => { throw new Error('not json'); } }) as unknown as Response,
     );
     const transport = createHttpMutationTransport({
       baseUrl: 'https://x/api',
       getToken: () => 't',
       fetchFn: fetchFn as unknown as typeof fetch,
     });
-    await expect(transport.send(muts)).rejects.toThrow('sync/mutations 502');
+    await expect(transport.send(muts)).rejects.toThrow('sync/mutations 500');
   });
 });

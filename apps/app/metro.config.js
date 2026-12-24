@@ -25,4 +25,16 @@ config.resolver.nodeModulesPaths = [
 //    only the explicit paths above. This keeps resolution deterministic.
 config.resolver.disableHierarchicalLookup = true;
 
+// 4. jsPDF can turn HTML and SVG into PDF through three browser libraries. The quote PDF
+//    is drawn directly, so they are left out of every bundle. fast-png (PNG images in a
+//    PDF) must stay out on the phone: it asks for a latin1 TextDecoder as it loads, which
+//    Hermes does not have, and that takes jsPDF down with it. A company logo in the PDF
+//    therefore has to be a JPEG, or needs another way in.
+const UNUSED_BY_JSPDF = new Set(['html2canvas', 'canvg', 'dompurify', 'fast-png']);
+const resolveRequest = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, moduleName, platform) =>
+  UNUSED_BY_JSPDF.has(moduleName)
+    ? { type: 'empty' }
+    : (resolveRequest ?? context.resolveRequest)(context, moduleName, platform);
+
 module.exports = config;

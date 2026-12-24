@@ -4,6 +4,7 @@
 // onto the client PullPage the puller expects.
 import type { Row } from '../contract';
 import type { PullPage, PullSource } from '../puller';
+import { reach } from '../reach';
 
 export interface HttpPullConfig {
   /** API origin incl. the /api prefix, e.g. http://127.0.0.1:3100/api. */
@@ -32,9 +33,11 @@ export function createHttpPullSource(config: HttpPullConfig): PullSource {
       if (cursor) params.set('cursor', cursor);
       if (config.limit) params.set('limit', String(config.limit));
       const qs = params.toString();
-      const res = await doFetch(`${base}/sync/${entity}${qs ? `?${qs}` : ''}`, {
-        headers: token ? { authorization: `Bearer ${token}` } : {},
-      });
+      const res = await reach(() =>
+        doFetch(`${base}/sync/${entity}${qs ? `?${qs}` : ''}`, {
+          headers: token ? { authorization: `Bearer ${token}` } : {},
+        }),
+      );
       if (!res.ok) throw new Error(`sync/${entity} ${res.status}`);
       const body = (await res.json()) as ServerPullResult;
       return {

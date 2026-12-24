@@ -21,6 +21,7 @@ const API_URL = process.env.SYNC_API_URL ?? 'http://127.0.0.1:3100/api';
 const EMAIL = 'demo@bygsmart.test';
 const PASSWORD = 'demo1234';
 
+const O = 'dd000000-0000-4000-8000-00000000d0c1';
 const P = 'dd000000-0000-4000-8000-00000000d0a1';
 const T1 = 'dd000000-0000-4000-8000-00000000d0b1';
 const T2 = 'dd000000-0000-4000-8000-00000000d0b2';
@@ -46,9 +47,20 @@ const { data: created, error } = await admin.auth.admin.createUser({
 if (error) throw error;
 const U = created.user.id;
 
+// The user's company: the sender on a quote PDF. (Deleting the user above removes it.)
 await c.query(
-  `INSERT INTO public.projects (id, name, owner_id, status, address) VALUES ($1,'Villa Nord',$2,'I gang','Nordvej 12, 8200 Aarhus')`,
-  [P, U],
+  `INSERT INTO public.organizations (id, name, cvr, address, created_by) VALUES ($1,'Demo Byg ApS','12345678','Demovej 1, 8000 Aarhus C',$2)`,
+  [O, U],
+);
+await c.query(
+  `INSERT INTO public.organization_members (org_id, user_id, role, status, accepted_at) VALUES ($1,$2,'owner','active',now())`,
+  [O, U],
+);
+await c.query('UPDATE public.profiles SET active_org_id = $1 WHERE id = $2', [O, U]);
+
+await c.query(
+  `INSERT INTO public.projects (id, name, owner_id, org_id, status, address) VALUES ($1,'Villa Nord',$2,$3,'I gang','Nordvej 12, 8200 Aarhus')`,
+  [P, U, O],
 );
 await c.query(
   `INSERT INTO public.tasks (id, project_id, owner_id, scope, title, status) VALUES
@@ -60,7 +72,7 @@ await c.query(
 
 // The hard DELETEs above fire emit_tombstone triggers; purge the demo ids' tombstones
 // so a fresh hydrate sees the re-inserted rows. (Dev seed only.)
-await c.query('DELETE FROM public.sync_tombstones WHERE entity_id = ANY($1)', [[U, P, T1, T2, T3]]);
+await c.query('DELETE FROM public.sync_tombstones WHERE entity_id = ANY($1)', [[U, O, P, T1, T2, T3]]);
 
 await c.end();
 

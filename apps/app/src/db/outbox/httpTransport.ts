@@ -5,6 +5,7 @@
 // A non-2xx response is a whole-batch failure (throw), which the flusher turns into a
 // backed-off retry of every entry. `fetch` and the token getter are injected so this
 // is unit-testable without a live server and works identically on native and web.
+import { reach } from '../reach';
 import type { OutboxMutation } from './contract';
 import type { MutationResult, MutationTransport } from './flusher';
 
@@ -28,14 +29,16 @@ export function createHttpMutationTransport(config: HttpTransportConfig): Mutati
   return {
     async send(mutations: OutboxMutation[]): Promise<MutationResult[]> {
       const token = await config.getToken();
-      const res = await doFetch(url, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...(token ? { authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ mutations }),
-      });
+      const res = await reach(() =>
+        doFetch(url, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            ...(token ? { authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ mutations }),
+        }),
+      );
       if (!res.ok) {
         // 4xx/5xx = the batch did not land. Surface a message; the flusher retries all.
         let detail = '';

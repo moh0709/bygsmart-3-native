@@ -1,7 +1,8 @@
 // A compact sync-status strip: a colored status dot + label, how many writes are still
 // queued, this tab's writer/reader role, and a manual "Synk nu". Offline (no backend
-// configured) it just reports the local-only state. Reads everything from the data
-// context (AR-05).
+// configured) it just reports the local-only state. No connection is not an error: the
+// work is on the device, so the label says that, unless the device has yet to fetch
+// anything. Reads everything from the data context (AR-05).
 import { View } from 'react-native';
 import { HStack, Text, Badge, Button, useTheme, type ColorToken } from '@bygsmart/ui';
 import { useTranslation } from '@bygsmart/i18n';
@@ -10,7 +11,7 @@ import { useData } from '../db/react';
 export function SyncBar(): React.JSX.Element | null {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { sync, syncNow, mediaPending, isWriter } = useData();
+  const { hydration, sync, syncNow, mediaPending, isWriter } = useData();
 
   const dotColor: ColorToken =
     sync.status === 'error'
@@ -27,7 +28,9 @@ export function SyncBar(): React.JSX.Element | null {
         ? t('sync.syncing')
         : sync.status === 'error'
           ? t('sync.error')
-          : t('sync.synced');
+          : sync.status === 'unreachable'
+            ? t(hydration.ready ? 'sync.onDevice' : 'sync.notFetched')
+            : t('sync.synced');
 
   return (
     <HStack

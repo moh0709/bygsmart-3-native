@@ -18,6 +18,7 @@ import { newMutationId, nowIso } from './newId';
 import { electSingleWriter, type WriterElection } from '../writerElection';
 import { openChangeChannel, type ChangeChannel } from '../crossTab';
 import { upsertRow } from '../outbox/writes';
+import { queueCounts, UnreachableError } from '../reach';
 import { drainMedia, type MediaTransport } from '../media/uploader';
 import type { MediaQueue, MediaStore } from '../media/contract';
 import { createMediaStore } from '../media/mediaStore';
@@ -36,17 +37,26 @@ export interface BackendConfig {
   mediaTransport: MediaTransport;
 }
 
-export type SyncStatus = 'offline' | 'idle' | 'syncing' | 'error';
+export type SyncStatus = 'offline' | 'idle' | 'syncing' | 'unreachable' | 'error';
 
 export interface SyncState {
-  /** 'offline' = no backend configured (local-only); otherwise the loop's state. */
+  /**
+   * 'offline' = no backend configured (local-only); otherwise the loop's state.
+   * 'unreachable' = no connection to the server, the work waits on the device;
+   * 'error' = the server answered, but with an error.
+   */
   status: SyncStatus;
   /** Writes still queued for the server. */
   pending: number;
-  /** Of those, how many the last attempt could not land (they are retried). */
+  /** Of those, how many the server turned down (they are retried). */
   failed: number;
   lastError?: string;
 }
+
+const failedSync = (err: unknown): Pick<SyncState, 'status' | 'lastError'> => ({
+  status: err instanceof UnreachableError ? 'unreachable' : 'error',
+  lastError: err instanceof Error ? err.message : String(err),
+});
 
 export interface DataContextValue {
   repo: Repository | null;
@@ -159,13 +169,15 @@ export function RepositoryProvider({
       });
 
       const queue = await e.outbox.all();
-      setSync({ status: 'idle', pending: queue.length, failed: queue.filter((x) => x.status === 'failed').length });
+      setSync({ status: 'idle', ...queueCounts(queue) });
+      // Everything is on the device now, also when the app was started without a connection.
+      setHydration((h) => (h.ready ? h : { ready: true, progress: 1 }));
       setConflicts(listConflicts(queue));
       setMediaPending(await e.media.pendingCount());
       // Tell follower tabs the shared store changed so they re-read it.
       channelRef.current?.broadcast();
     } catch (err) {
-      setSync((s) => ({ ...s, status: 'error', lastError: err instanceof Error ? err.message : String(err) }));
+      setSync({ ...failedSync(err), ...queueCounts(await e.outbox.all()) });
     }
   }, []);
 
@@ -266,17 +278,23 @@ export function RepositoryProvider({
       // Initial hydration. With a backend, always pull fresh (server is the truth);
       // offline, seed only once (a durable store that already has data skips it).
       const existing = await opened.repo.list('projects');
-      if (!config && existing.length > 0) {
-        if (alive) setHydration({ ready: true, progress: 1 });
-      } else {
-        await hydrate(opened.repo, source, entities, (progress) => {
-          if (alive) setHydration({ ready: false, progress });
-        });
-        if (alive) setHydration({ ready: true, progress: 1 });
+      let startError: unknown = null;
+      if (config || existing.length === 0) {
+        try {
+          await hydrate(opened.repo, source, entities, (progress) => {
+            if (alive) setHydration({ ready: false, progress });
+          });
+        } catch (err) {
+          startError = err;
+        }
       }
+      // Started without a connection: open on what the device already has, and let the sync
+      // loop below catch up. A device with nothing on it waits for the first sync.
+      if (alive && (startError === null || existing.length > 0)) setHydration({ ready: true, progress: 1 });
 
       if (config && alive) {
-        setSync({ status: 'idle', pending: await opened.outbox.size(), failed: 0 });
+        const queued = queueCounts(await opened.outbox.all());
+        setSync({ status: 'idle', ...(startError === null ? {} : failedSync(startError)), ...queued });
         setMediaPending(await opened.media.pendingCount());
         // Gentle background loop so queued writes leave and server changes arrive.
         timer = setInterval(() => void runSync(), 8000);

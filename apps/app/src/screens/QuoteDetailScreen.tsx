@@ -42,6 +42,8 @@ import {
   type QuoteStatus,
   type QuoteTotals,
 } from './quotes';
+import { quotePdfInput, type QuotePdfInput } from './quotePdf/quotePdf';
+import { shareQuotePdf, showQuotePdf } from './quotePdf/deliver';
 
 const HERO: Record<QuoteStatus, HeroVariant> = { DRAFT: 'brand', SENT: 'brand', ACCEPTED: 'success', REJECTED: 'slate' };
 const tabular = { fontVariant: ['tabular-nums' as const] };
@@ -54,6 +56,7 @@ export function QuoteDetailScreen({ quoteId, onBack }: { quoteId: string; onBack
   const { hydration, userId } = useData();
   const quote = useLiveRow('quotations', quoteId);
   const project = useLiveRow('projects', quote ? String(quote.project_id) : null);
+  const company = useLiveRow('organizations', project?.org_id ? String(project.org_id) : null);
   const resources = useLiveList('project_resources');
   const allLines = useLiveList('quotation_line_items');
   const write = useWrite();
@@ -126,6 +129,17 @@ export function QuoteDetailScreen({ quoteId, onBack }: { quoteId: string; onBack
         </VStack>
 
         <TotalHero status={status} totals={totals} />
+
+        {/* The PDF prints what is saved, so it waits while a form is open. */}
+        {project && lines.length > 0 && editing === null && !editingInfo ? (
+          company ? (
+            <PdfActions input={quotePdfInput(quote, lines, project, company)} />
+          ) : (
+            <Text variant="label" color="textSecondary">
+              {t(project.org_id ? 'quotes.pdf.companyMissing' : 'quotes.pdf.noCompany')}
+            </Text>
+          )
+        ) : null}
 
         {status !== 'DRAFT' ? <Alert variant="info" message={t(`quotes.locked.${status}`)} /> : null}
 
@@ -226,6 +240,35 @@ export function QuoteDetailScreen({ quoteId, onBack }: { quoteId: string; onBack
         ) : null}
       </ScrollView>
     </Screen>
+  );
+}
+
+/** The customer's document: look at it, then send it on with whatever app the user likes. */
+function PdfActions({ input }: { input: QuotePdfInput }): React.JSX.Element {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const run = async (action: (input: QuotePdfInput) => Promise<void>): Promise<void> => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await action(input);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <VStack gap="sm">
+      <HStack gap="sm">
+        <Button title={t('quotes.pdf.show')} variant="outline" disabled={busy} style={{ flex: 1 }} onPress={() => void run(showQuotePdf)} />
+        <Button title={t('quotes.pdf.share')} variant="outline" disabled={busy} style={{ flex: 1 }} onPress={() => void run(shareQuotePdf)} />
+      </HStack>
+      {failed ? <Alert variant="danger" message={t('quotes.pdf.failed')} /> : null}
+    </VStack>
   );
 }
 

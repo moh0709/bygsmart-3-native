@@ -10,10 +10,16 @@ const iso = (d: number): string => `2026-08-0${d}T08:00:00.000Z`;
 const DAY = 86400000;
 const due = (n: number): string => new Date(Date.now() + n * DAY).toISOString();
 
+// The company the demo projects belong to: the sender on a quote PDF.
+const ORG = 'org1';
+const ORGANIZATIONS: Row[] = [
+  { id: ORG, updated_at: iso(1), name: 'Demo Byg ApS', cvr: '12345678', address: 'Demovej 1, 8000 Aarhus C' },
+];
+
 const PROJECTS: Row[] = [
-  { id: 'p1', updated_at: iso(1), name: 'Villa Nord', address: 'Nordvej 12, 8200 Aarhus', status: 'active', health: 72, milestone: 'Rejsegilde', team: ['Anders Bang', 'Bo Clausen', 'Casper Dahl'] },
-  { id: 'p2', updated_at: iso(1), name: 'Villa Syd', address: 'Søndergade 4, 8000 Aarhus', status: 'active', health: 58, milestone: 'Tagdækning', team: ['Anders Bang', 'Bo Clausen'] },
-  { id: 'p3', updated_at: iso(2), name: 'Tilbygning Vest', address: 'Vestparken 8, 8210 Aarhus', status: 'planning', health: 90, milestone: 'Opstart', team: ['Casper Dahl'] },
+  { id: 'p1', updated_at: iso(1), org_id: ORG, name: 'Villa Nord', address: 'Nordvej 12, 8200 Aarhus', status: 'active', health: 72, milestone: 'Rejsegilde', team: ['Anders Bang', 'Bo Clausen', 'Casper Dahl'] },
+  { id: 'p2', updated_at: iso(1), org_id: ORG, name: 'Villa Syd', address: 'Søndergade 4, 8000 Aarhus', status: 'active', health: 58, milestone: 'Tagdækning', team: ['Anders Bang', 'Bo Clausen'] },
+  { id: 'p3', updated_at: iso(2), org_id: ORG, name: 'Tilbygning Vest', address: 'Vestparken 8, 8210 Aarhus', status: 'planning', health: 90, milestone: 'Opstart', team: ['Casper Dahl'] },
 ];
 
 const TASKS: Row[] = [
@@ -60,6 +66,7 @@ const QUOTATION_LINES: Row[] = [
 ];
 
 const DATA: Record<string, Row[]> = {
+  organizations: ORGANIZATIONS,
   projects: PROJECTS,
   tasks: TASKS,
   time_entries: TIME_ENTRIES,
@@ -68,7 +75,7 @@ const DATA: Record<string, Row[]> = {
 };
 
 /** Entities the seed (and the first screens) hydrate. */
-export const SEED_ENTITIES = ['projects', 'tasks', 'time_entries', 'quotations', 'quotation_line_items'];
+export const SEED_ENTITIES = ['organizations', 'projects', 'tasks', 'time_entries', 'quotations', 'quotation_line_items'];
 
 /** One page per entity, then done — mirrors the server's PullPage shape. */
 export function makeSeedSource(): PullSource {
