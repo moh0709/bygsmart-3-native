@@ -36,29 +36,54 @@ function render(q: Row, lines: Row[], p: Row = project, o: Row = org): { drawn: 
 describe('the quote PDF', () => {
   it('carries the sender, the customer, the project and the lines', () => {
     const { has } = render(quote, [line(1, { description: 'Tegl og lægter', kind: 'LABOR' })]);
-    for (const s of ['Demo Byg ApS', 'CVR 12345678', 'Demovej 1', 'Karen Sørensen', 'Villa Nord', 'Nordvej 12', 'P-7', 'TIL-2026-042', 'Tegl og lægter', 'Arbejde', 'm²', 'Stillads er med i prisen.']) {
+    for (const s of ['Demo Byg ApS', 'CVR 12345678', 'Demovej 1', 'Karen Sørensen', 'Villa Nord', 'Nordvej 12', 'P-7', 'TIL-2026-042', 'Tegl og lægter', 'm²', 'Stillads er med i prisen.']) {
       expect(has(s), s).toBe(true);
     }
   });
 
-  it('charges the same total as the screen, on the cover and in the summary', () => {
-    const { drawn } = render(quote, [line(1), line(2)]);
+  it('charges the same total as the screen: up front, in the totals and where they sign', () => {
+    const { drawn, has } = render(quote, [line(1), line(2)]);
     const total = printable(formatKr(500));
-    expect(drawn.filter((d) => d.text === total).map((d) => d.page)).toEqual([1, 2]);
-    expect(drawn.some((d) => d.text === printable(formatKr(100)) && d.page === 2)).toBe(true); // moms
+    expect(drawn.filter((d) => d.text === total)).toHaveLength(2);
+    expect(has(`ja til tilbud TIL-2026-042 på ${total} inkl. moms.`)).toBe(true);
+    expect(has(printable(formatKr(100)))).toBe(true); // moms
+    expect(has('Priser i tabellen er ekskl. moms')).toBe(true); // the price up front is not
+  });
+
+  it('answers what the customer decides on in order: the job, the price, the content, the signature', () => {
+    const { drawn, pages } = render(quote, [line(1), line(2)]);
+    expect(pages).toBe(1);
+    const at = (s: string): number => drawn.find((d) => d.text.startsWith(s))!.y;
+    const order = ['Nyt tegltag', 'Samlet pris', 'Det dækker prisen', 'I alt inkl. moms', 'Bemærkninger', 'Godkend tilbuddet', 'Dato og underskrift'].map(at);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('splits the price between labour and materials, and the parts add up to it', () => {
+    const { drawn } = render(quote, [line(1, { kind: 'LABOR', line_total: 120.1 }), line(2, { line_total: 79.9 }), line(3, { kind: 'OTHER', line_total: 50 })]);
+    const after = (label: string): string => drawn[drawn.findIndex((d) => d.text === label) + 1]!.text;
+    expect(['Heraf arbejde', 'Heraf materialer', 'Heraf andet', 'I alt ekskl. moms'].map(after)).toEqual([120.1, 79.9, 50, 250].map((n) => printable(formatKr(n))));
+    expect(render(quote, [line(1)]).has('Heraf')).toBe(false); // one kind only would repeat the total
+  });
+
+  it('points to the page where they sign', () => {
+    expect(render(quote, [line(1)]).has('Underskriv nederst')).toBe(true);
+    const { drawn, pages } = render(quote, Array.from({ length: 40 }, (_, i) => line(i)));
+    expect(drawn.find((d) => d.text === 'Godkend tilbuddet')!.page).toBe(pages);
+    expect(drawn.some((d) => d.page === 1 && d.text === `Underskriv på side ${pages}`)).toBe(true);
   });
 
   it('dates the quote in Danish time and states the validity', () => {
     const { has } = render(quote, [line(1)]);
     expect(has('Dato: 25. december 2026')).toBe(true); // 23:30 UTC is the 25th in Denmark
-    expect(has('gældende til og med 31. januar 2027')).toBe(true);
+    expect(has('Gælder til og med')).toBe(true);
+    expect(has('senest 31. januar 2027')).toBe(true);
   });
 
   it('says nothing it does not know: no CVR, address, date, notes or validity', () => {
     const bare: Row = { ...quote, valid_until: null, created_at: null, notes: null };
     const { has } = render(bare, [line(1)], { ...project, address: null, project_number: null }, { ...org, cvr: null, address: null });
-    for (const s of ['CVR', 'Dato:', 'BEMÆRKNINGER', 'gældende', 'Projektnr', 'null', 'undefined']) expect(has(s), s).toBe(false);
-    expect(has('Gyldighed: efter aftale')).toBe(true);
+    for (const s of ['CVR', 'Dato:', 'Bemærkninger', 'Udføres på', 'Gælder til', 'senest', 'Projektnr', 'null', 'undefined']) expect(has(s), s).toBe(false);
+    expect(has('Efter aftale')).toBe(true);
   });
 
   it('prints no internal fields', () => {
@@ -67,23 +92,33 @@ describe('the quote PDF', () => {
     expect(has('61')).toBe(false);
   });
 
-  it('marks a draft as a draft', () => {
-    expect(render({ ...quote, status: 'DRAFT' }, [line(1)]).has('Status: Kladde')).toBe(true);
+  it('marks a draft as a draft, and a sent quote not as "Sendt"', () => {
+    expect(render({ ...quote, status: 'DRAFT' }, [line(1)]).has('Kladde')).toBe(true);
+    const sent = render(quote, [line(1)]);
+    expect(sent.has('Kladde') || sent.has('Sendt')).toBe(false);
+  });
+
+  it('does not ask for a signature on a rejected quote', () => {
+    const { has } = render({ ...quote, status: 'REJECTED' }, [line(1)]);
+    expect(has('Afvist')).toBe(true);
+    expect(has('nderskri')).toBe(false);
   });
 
   it('keeps a momsfri quote momsfri', () => {
     const { has } = render({ ...quote, vat_rate: 0 }, [line(1)]);
     expect(has('Moms (0 %)')).toBe(true);
     expect(has(printable(formatKr(250)))).toBe(false);
+    expect(has('inkl. moms')).toBe(false);
+    expect(has('kr..')).toBe(false);
   });
 
   it('turns an accepted quote into an order, without a validity or empty signature lines', () => {
     const { has } = render({ ...quote, status: 'ACCEPTED' }, [line(1)]);
-    expect(has('ORDREBEKRÆFTELSE')).toBe(true);
+    expect(has('Ordrebekræftelse')).toBe(true);
     expect(has('ORDRE-2026-042')).toBe(true);
     expect(has('Tilbud: TIL-2026-042')).toBe(true);
-    expect(has('gældende')).toBe(false);
-    expect(has('underskrift')).toBe(false);
+    expect(has('Gælder til')).toBe(false);
+    expect(has('nderskri')).toBe(false);
   });
 
   it('repeats the table header on every page of a long quote and never runs into the footer', () => {
