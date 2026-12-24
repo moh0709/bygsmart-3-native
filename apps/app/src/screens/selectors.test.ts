@@ -12,6 +12,8 @@ import {
   sumHours,
   formatDanishDay,
   groupTimeByDate,
+  isCalendarDate,
+  parseDanishNumber,
 } from './selectors';
 import type { Row } from '../db';
 
@@ -162,6 +164,24 @@ describe('home header helpers', () => {
     expect(firstNameOf('Bo')).toBe('Bo');
     expect(firstNameOf('  ')).toBeUndefined();
     expect(firstNameOf(null)).toBeUndefined();
+  });
+});
+
+describe('form input', () => {
+  it('reads numbers the way Danish users type them', () => {
+    expect(parseDanishNumber('7,5')).toBe(7.5);
+    expect(parseDanishNumber('7.5')).toBe(7.5);
+    expect(parseDanishNumber('1.250')).toBe(1250);
+    expect(parseDanishNumber('1.250,50')).toBe(1250.5);
+    expect(parseDanishNumber('12 500')).toBe(12500);
+    expect(parseDanishNumber('0')).toBe(0);
+  });
+  it('rejects anything else', () => {
+    for (const bad of ['', 'abc', '7 timer', '-3', '1,2,3', '1.25,5']) expect(parseDanishNumber(bad)).toBeNull();
+  });
+  it('accepts only real calendar dates', () => {
+    expect(isCalendarDate('2026-12-24')).toBe(true);
+    for (const bad of ['', '24-12-2026', '2026-02-30', '2026-13-01', '2026-1-1']) expect(isCalendarDate(bad)).toBe(false);
   });
 });
 

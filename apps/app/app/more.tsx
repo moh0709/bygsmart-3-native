@@ -12,12 +12,36 @@ import {
   ListItem,
   Divider,
   IconBubble,
+  isIconName,
+  useBreakpoint,
   type BadgeTone,
 } from '@bygsmart/ui';
 import { useTranslation } from '@bygsmart/i18n';
 import type { StorageTier } from '@bygsmart/core';
 import { useOptionalSession } from '@bygsmart/api-client';
 import { useStorageCapabilities } from '../src/capabilities/useStorageCapabilities';
+import { moduleNav } from '../src/registry/nav';
+
+/** Modules that are not in the phone's bottom bar. On wider screens the rail has them. */
+function ModulesCard() {
+  const router = useRouter();
+  const { isTabletUp } = useBreakpoint();
+  const items = moduleNav().filter((c) => c.surface === 'rail');
+  if (isTabletUp || items.length === 0) return null;
+  return (
+    <Card>
+      {items.map((c) => (
+        <ListItem
+          key={c.to}
+          title={c.label}
+          leading={isIconName(c.icon) ? <IconBubble icon={c.icon} tone="brand" size={36} /> : c.icon}
+          trailing={<Text variant="title" color="textTertiary">›</Text>}
+          onPress={() => router.navigate(c.to as Href)}
+        />
+      ))}
+    </Card>
+  );
+}
 
 /** Identity card — avatar + name + email, when signed in (the 2.1 settings top block). */
 function ProfileCard() {
@@ -121,6 +145,7 @@ export default function More() {
         <Text variant="title">{t('more.title')}</Text>
 
         <ProfileCard />
+        <ModulesCard />
 
         <Card>
           <VStack gap="sm">

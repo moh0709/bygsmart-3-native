@@ -7,5 +7,5 @@ export const timeManifest: ModuleManifest = {
   description: 'Registrér og følg brugt tid',
   requires: [],
   entitlement: 'module.time',
-  nav: [{ to: '/time', label: 'Tid', icon: 'clock', surface: 'bottom', order: 20 }],
+  nav: [{ to: '/time', label: 'Tid', icon: 'clock', surface: 'bottom', order: 30 }],
 };

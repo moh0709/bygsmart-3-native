@@ -12,6 +12,8 @@ export interface NavItem {
   key: string;
   label: string;
   icon: string;
+  /** Shown in the tablet/desktop rail only; the phone bar has no room for it. */
+  railOnly?: boolean;
 }
 
 /** Raised center action (the 2.1 bottom-nav FAB) — a primary create/capture entry point. */
@@ -40,7 +42,8 @@ export function NavShell({ items, activeKey, onSelect, centerAction, children }:
   const t = useTheme();
   const { isTabletUp, isDesktop } = useBreakpoint();
   const insets = useSafeAreaInsets();
-  const mid = Math.ceil(items.length / 2);
+  const tabs = items.filter((it) => !it.railOnly);
+  const mid = Math.ceil(tabs.length / 2);
 
   if (isTabletUp) {
     return (
@@ -79,7 +82,7 @@ export function NavShell({ items, activeKey, onSelect, centerAction, children }:
           borderTopColor: t.colors.border,
         }}
       >
-        {(centerAction ? items.slice(0, mid) : items).map((it) => (
+        {(centerAction ? tabs.slice(0, mid) : tabs).map((it) => (
           <NavButton key={it.key} item={it} active={it.key === activeKey} expanded orientation="tab" onPress={() => onSelect(it.key)} />
         ))}
         {centerAction ? (
@@ -109,7 +112,7 @@ export function NavShell({ items, activeKey, onSelect, centerAction, children }:
           </Pressable>
         ) : null}
         {centerAction
-          ? items.slice(mid).map((it) => (
+          ? tabs.slice(mid).map((it) => (
               <NavButton key={it.key} item={it} active={it.key === activeKey} expanded orientation="tab" onPress={() => onSelect(it.key)} />
             ))
           : null}

@@ -37,10 +37,38 @@ const TIME_ENTRIES: Row[] = [
   { id: 'te4', updated_at: iso(5), date: ymd(-2), hours: 8, project_id: 'p2', user_id: SEED_USER, user_name: SEED_USER_NAME, description: 'Sokkel' },
 ];
 
-const DATA: Record<string, Row[]> = { projects: PROJECTS, tasks: TASKS, time_entries: TIME_ENTRIES };
+// Quotes (Tilbud) — one draft, one sent that is about to expire, one that became an order.
+const YEAR = new Date().getFullYear();
+const quote = (n: number, project_id: string, title: string, client_name: string, status: string, valid_until: string | null): Row => ({
+  id: `q${n}`, updated_at: iso(6), project_id, number: `TIL-${YEAR}-00${n}`, title, client_name, status, currency: 'DKK', vat_rate: 25, valid_until,
+});
+const QUOTATIONS: Row[] = [
+  quote(1, 'p2', 'Nyt tegltag', 'Karen Holm', 'ACCEPTED', null),
+  quote(2, 'p1', 'Terrasse i lærk', 'Familien Nord', 'SENT', ymd(5)),
+  quote(3, 'p3', 'Tilbygning 24 m²', 'Peter Vest', 'DRAFT', null),
+];
+const line = (n: number, quotation_id: string, kind: string, description: string, quantity: number, unit: string, unit_price: number): Row => ({
+  id: `ql${n}`, updated_at: iso(6), created_at: `2026-08-06T08:0${n}:00.000Z`, quotation_id, kind, description, quantity, unit, unit_price, line_total: quantity * unit_price,
+});
+const QUOTATION_LINES: Row[] = [
+  line(1, 'q1', 'MATERIAL', 'Tegl og lægter', 140, 'm²', 385),
+  line(2, 'q1', 'LABOR', 'Nedrivning og lægning', 96, 'timer', 495),
+  line(3, 'q2', 'MATERIAL', 'Lærkebrædder 28 × 120 mm', 32, 'm²', 420),
+  line(4, 'q2', 'LABOR', 'Opbygning af terrasse', 24, 'timer', 495),
+  line(5, 'q3', 'MATERIAL', 'Fundament og terrændæk', 24, 'm²', 1850),
+  line(6, 'q3', 'OTHER', 'Container og bortskaffelse', 1, 'stk.', 4200),
+];
+
+const DATA: Record<string, Row[]> = {
+  projects: PROJECTS,
+  tasks: TASKS,
+  time_entries: TIME_ENTRIES,
+  quotations: QUOTATIONS,
+  quotation_line_items: QUOTATION_LINES,
+};
 
 /** Entities the seed (and the first screens) hydrate. */
-export const SEED_ENTITIES = ['projects', 'tasks', 'time_entries'];
+export const SEED_ENTITIES = ['projects', 'tasks', 'time_entries', 'quotations', 'quotation_line_items'];
 
 /** One page per entity, then done — mirrors the server's PullPage shape. */
 export function makeSeedSource(): PullSource {

@@ -5,5 +5,6 @@ import type { ModuleManifest } from '@bygsmart/core';
 import { projectsManifest } from '../modules/projects.manifest';
 import { tasksManifest } from '../modules/tasks.manifest';
 import { timeManifest } from '../modules/time.manifest';
+import { quotationsManifest } from '../modules/quotations.manifest';
 
-export const ALL_MANIFESTS: ModuleManifest[] = [projectsManifest, tasksManifest, timeManifest];
+export const ALL_MANIFESTS: ModuleManifest[] = [projectsManifest, tasksManifest, timeManifest, quotationsManifest];

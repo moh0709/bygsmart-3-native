@@ -3,7 +3,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
 import { elevate } from '../theme/elevation';
 
-export type HeroVariant = 'brand' | 'ai';
+export type HeroVariant = 'brand' | 'ai' | 'success' | 'slate';
+
+/** Fixed gradients from 2.1's rich-hero-*; `brand` follows the theme instead. */
+const FIXED: Record<Exclude<HeroVariant, 'brand'>, { colors: [string, string, string]; shadow: string }> = {
+  ai: { colors: ['#4F46E5', '#7C3AED', '#9333EA'], shadow: '#7C3AED' },
+  success: { colors: ['#0E8A4E', '#067647', '#05532F'], shadow: '#067647' },
+  slate: { colors: ['#475467', '#344054', '#1D2939'], shadow: '#1D2939' },
+};
 
 export interface HeroCardProps extends ViewProps {
   variant?: HeroVariant;
@@ -20,8 +27,8 @@ export interface HeroCardProps extends ViewProps {
 export function HeroCard({ variant = 'brand', onPress, padded = true, style, children, ...props }: HeroCardProps) {
   const t = useTheme();
   const colors: [string, string, string] =
-    variant === 'ai' ? ['#4F46E5', '#7C3AED', '#9333EA'] : [t.colors.primary, t.colors.primaryStrong, '#0A3AC2'];
-  const shadowColor = variant === 'ai' ? '#7C3AED' : t.colors.primary;
+    variant === 'brand' ? [t.colors.primary, t.colors.primaryStrong, '#0A3AC2'] : FIXED[variant].colors;
+  const shadowColor = variant === 'brand' ? t.colors.primary : FIXED[variant].shadow;
 
   const base = {
     borderRadius: t.radii.lg,

@@ -49,6 +49,7 @@ export function SyncBar(): React.JSX.Element | null {
           <Badge label={isWriter ? t('sync.writer') : t('sync.reader')} tone={isWriter ? 'success' : 'neutral'} />
         ) : null}
         {sync.pending > 0 ? <Badge label={t('sync.pending', { count: sync.pending })} tone="warning" /> : null}
+        {sync.failed > 0 ? <Badge label={t('sync.failed', { count: sync.failed })} tone="danger" /> : null}
         {mediaPending > 0 ? <Badge label={t('media.pending', { count: mediaPending })} tone="warning" /> : null}
       </HStack>
       {sync.status !== 'offline' ? <Button title={t('sync.now')} variant="ghost" size="sm" onPress={syncNow} /> : null}

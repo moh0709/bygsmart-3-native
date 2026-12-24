@@ -2,14 +2,13 @@ import { useMemo } from 'react';
 import { Slot, useRouter, usePathname, type Href } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, NavShell, Screen, Spinner, type NavItem } from '@bygsmart/ui';
-import { resolveActiveManifests, collectSlot, computeEnabledModules } from '@bygsmart/core';
 import { I18nProvider, useTranslation } from '@bygsmart/i18n';
 import { AuthProvider, useSession, uploadToStorage } from '@bygsmart/api-client';
 import { RepositoryProvider, readSyncBaseUrl, type BackendConfig } from '../src/db/react';
 import { authClient } from '../src/auth/client';
 import { AuthFlow } from '../src/screens/AuthFlow';
 import { MfaChallengeScreen } from '../src/screens/MfaChallengeScreen';
-import { ALL_MANIFESTS } from '../src/registry/manifests';
+import { moduleNav } from '../src/registry/nav';
 
 interface ShellNav extends NavItem {
   route: Href;
@@ -18,9 +17,8 @@ interface ShellNav extends NavItem {
 
 type TFn = ReturnType<typeof useTranslation>['t'];
 
-// The real pipeline: entitlements → enabled set → requires-closure → slot collection.
-// No backend yet, so entitlements fail open (all modules enabled); the mechanism is the point —
-// disabling/gating a module removes its nav item without touching the shell.
+// Module items come from the registry (moduleNav), so gating a module removes its item
+// without touching the shell.
 //
 // Kernel nav (home + more) frames the registry items and is translated; module
 // labels stay the manifest's Danish display name (the ModuleManifest contract).
@@ -29,14 +27,13 @@ function buildNav(t: TFn): ShellNav[] {
     { key: 'index', label: t('nav.home'), icon: 'home', route: '/', order: 0 },
     { key: 'more', label: t('nav.more'), icon: 'more', route: '/more', order: 99 },
   ];
-  const enabled = computeEnabledModules(null);
-  const active = resolveActiveManifests(enabled, ALL_MANIFESTS);
-  const fromRegistry: ShellNav[] = collectSlot(active, 'nav').map((c) => ({
+  const fromRegistry: ShellNav[] = moduleNav().map((c) => ({
     key: c.to,
     label: c.label,
     icon: c.icon,
     route: c.to as Href,
     order: c.order,
+    railOnly: c.surface === 'rail',
   }));
   return [...kernel, ...fromRegistry].sort((a, b) => a.order - b.order);
 }
@@ -46,7 +43,9 @@ function Shell() {
   const pathname = usePathname();
   const { t } = useTranslation();
   const nav = useMemo(() => buildNav(t), [t]);
-  const activeKey = nav.find((n) => n.route === pathname)?.key ?? 'index';
+  // Detail pages keep their list highlighted (/quote/x → /quotes, /project/x → /projects).
+  const section = pathname.replace(/^\/(quote|project)\/.*$/, '/$1s');
+  const activeKey = nav.find((n) => n.route === section)?.key ?? 'index';
   return (
     <NavShell
       items={nav}

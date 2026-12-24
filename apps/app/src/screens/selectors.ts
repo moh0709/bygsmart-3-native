@@ -91,7 +91,7 @@ export function openTasksWithProject(tasks: Row[], projects: Row[]): OpenTask[] 
 // locale data rather than i18n copy. Pure (date in → string out) so they unit-test.
 
 const DA_WEEKDAYS = ['Søndag', 'Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lørdag'] as const;
-const DA_MONTHS = [
+export const DA_MONTHS = [
   'januar', 'februar', 'marts', 'april', 'maj', 'juni',
   'juli', 'august', 'september', 'oktober', 'november', 'december',
 ] as const;
@@ -167,6 +167,25 @@ export function groupTimeByDate(entries: Row[]): TimeDayGroup[] {
       const list = byDate.get(date)!;
       return { date, label: formatDanishDay(date), entries: list, hours: sumHours(list) };
     });
+}
+
+// ─── Form input ─────────────────────────────────────────────────────────────────
+/**
+ * A number as a Danish user types it, or null when it isn't one. "1.250,50" → 1250.5 and
+ * "1.250" → 1250 (dot groups thousands); "7.5" → 7.5, since that can't be grouping.
+ */
+export function parseDanishNumber(input: string): number | null {
+  const s = input.replace(/\s/g, '');
+  const grouped = /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s);
+  const normalised = grouped ? s.replace(/\./g, '').replace(',', '.') : s.replace(',', '.');
+  return /^\d+(\.\d+)?$/.test(normalised) ? Number(normalised) : null;
+}
+
+/** True for a real calendar date written YYYY-MM-DD (2026-02-30 is not one). */
+export function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 
 // ─── Due-date chip ──────────────────────────────────────────────────────────────

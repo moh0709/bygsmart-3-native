@@ -24,7 +24,7 @@ import { useTranslation } from '@bygsmart/i18n';
 import { useOptionalSession } from '@bygsmart/api-client';
 import { useData, useLiveList, useWrite, newMutationId } from '../db/react';
 import type { Row } from '../db';
-import { groupTimeByDate, sumHours, formatHours, tasksForProject } from './selectors';
+import { groupTimeByDate, sumHours, formatHours, tasksForProject, isCalendarDate, parseDanishNumber } from './selectors';
 
 /** Today as YYYY-MM-DD (local), the form's default date. */
 function todayStr(): string {
@@ -38,7 +38,10 @@ export function TimeScreen(): React.JSX.Element {
   const theme = useTheme();
   const { hydration, userId } = useData();
   const auth = useOptionalSession();
-  const entries = useLiveList('time_entries');
+  // Project members can read each other's entries, so the store may hold colleagues' hours.
+  // This page is about your own.
+  const me = userId ?? 'demo-user';
+  const entries = useLiveList('time_entries').filter((e) => e.user_id === me);
   const projects = useLiveList('projects');
   const tasks = useLiveList('tasks');
   const write = useWrite();
@@ -78,19 +81,23 @@ export function TimeScreen(): React.JSX.Element {
       setError(t('time.needProject'));
       return;
     }
-    const h = parseFloat(hours.replace(',', '.'));
-    if (!Number.isFinite(h) || h <= 0) {
+    const h = parseDanishNumber(hours);
+    if (h === null || h <= 0 || h > 24) {
       setError(t('time.needHours'));
+      return;
+    }
+    if (!isCalendarDate(date.trim())) {
+      setError(t('time.needDate'));
       return;
     }
     const row: Row = {
       id: newMutationId(), // uuid — time_entries.id is a uuid column (server-side PK)
       updated_at: '', // empty → upsertRow treats this as a create (baseVersion undefined)
-      date,
+      date: date.trim(),
       hours: Math.round(h * 100) / 100,
       project_id: projectId,
       task_id: taskId || null,
-      user_id: userId ?? 'demo-user',
+      user_id: me,
       user_name: auth?.user?.user_metadata?.name ?? 'Demo Bruger',
       description: note.trim() || null,
     };
@@ -115,7 +122,7 @@ export function TimeScreen(): React.JSX.Element {
           />
         </HStack>
 
-        <StatCard value={formatHours(total)} label={t('time.weekTotal')} icon="clock" tone="brand" />
+        <StatCard value={formatHours(total)} label={t('time.myTotal')} icon="clock" tone="brand" />
 
         {open ? (
           <Card>
