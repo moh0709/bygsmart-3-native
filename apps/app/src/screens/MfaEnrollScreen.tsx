@@ -61,7 +61,7 @@ export function MfaEnrollScreen({ onDone }: { onDone?: () => void } = {}): React
 
   return (
     <Screen edges={['top']} padding="none">
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 16 }}>
         <Text variant="title">{t('mfaEnroll.title')}</Text>
 
         <Card>

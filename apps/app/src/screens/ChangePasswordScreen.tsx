@@ -36,7 +36,7 @@ export function ChangePasswordScreen({ onDone }: { onDone?: () => void } = {}): 
 
   return (
     <Screen edges={['top']} padding="none">
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 16 }}>
         <Text variant="title">{t('changePassword.title')}</Text>
         <Card>
           <VStack gap="md">

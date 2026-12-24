@@ -108,7 +108,10 @@ export function TimeScreen(): React.JSX.Element {
 
   return (
     <Screen edges={['top']} padding="none">
-      <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.lg }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.lg }}
+      >
         <HStack justify="space-between" align="center" gap="sm">
           <Text variant="title">{t('time.title')}</Text>
           <Button

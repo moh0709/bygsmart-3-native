@@ -18,7 +18,10 @@ export function ErrorState({ title = 'Noget gik galt', description, onRetry, ret
       accessibilityRole="alert"
       style={{ alignItems: 'center', justifyContent: 'center', gap: t.spacing.sm, padding: t.spacing.xl, flex: 1 }}
     >
-      <Text style={{ fontSize: 40 }}>⚠️</Text>
+      {/* Needs its own line height: Android clips a glyph taller than the body variant's line. */}
+      <Text maxFontSizeMultiplier={1} style={{ fontSize: 40, lineHeight: 52 }}>
+        ⚠️
+      </Text>
       <Text variant="title" color="danger" center>
         {title}
       </Text>

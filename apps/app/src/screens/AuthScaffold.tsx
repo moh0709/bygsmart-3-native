@@ -12,6 +12,7 @@ export function AuthScaffold({ children, footer }: { children: ReactNode; footer
   return (
     <Screen padding="none">
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           padding: theme.spacing.lg,
           flexGrow: 1,

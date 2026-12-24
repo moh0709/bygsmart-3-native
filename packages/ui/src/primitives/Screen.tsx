@@ -1,4 +1,4 @@
-import { View, type ViewProps } from 'react-native';
+import { KeyboardAvoidingView, View, type ViewProps } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
 import { useBreakpoint } from '../hooks/useBreakpoint';
@@ -36,16 +36,20 @@ export function Screen({
       edges={edges}
       style={{ flex: 1, backgroundColor: surface ? t.colors.surface : t.colors.background }}
     >
-      <View
-        style={[
-          { flex: 1, padding: t.spacing[padding], width: '100%' },
-          capped && { maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' },
-          style,
-        ]}
-        {...props}
-      >
-        {children}
-      </View>
+      {/* Android draws edge-to-edge, so the window no longer shrinks for the keyboard (iOS never
+          did). Without this the end of a form, its save button included, stays behind the keys. */}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <View
+          style={[
+            { flex: 1, padding: t.spacing[padding], width: '100%' },
+            capped && { maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' },
+            style,
+          ]}
+          {...props}
+        >
+          {children}
+        </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

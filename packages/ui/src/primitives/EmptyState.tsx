@@ -16,7 +16,10 @@ export function EmptyState({ title, description, icon = '📭', actionLabel, onA
   const t = useTheme();
   return (
     <View style={{ alignItems: 'center', justifyContent: 'center', gap: t.spacing.sm, padding: t.spacing.xl, flex: 1 }}>
-      <Text style={{ fontSize: 40 }}>{icon}</Text>
+      {/* Needs its own line height: Android clips a glyph taller than the body variant's line. */}
+      <Text maxFontSizeMultiplier={1} style={{ fontSize: 40, lineHeight: 52 }}>
+        {icon}
+      </Text>
       <Text variant="title" center>
         {title}
       </Text>
