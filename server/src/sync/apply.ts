@@ -105,7 +105,11 @@ async function runMutation(
 
   // Create: no baseVersion → INSERT (RLS gates it).
   if (!isDelete && !m.baseVersion) {
-    const ins = await userDb.from(table).insert(m.data).select().maybeSingle();
+    // The device's updated_at is dropped so the column default (now()) stamps the row: a
+    // create queued offline must sort after the cursors other devices already hold.
+    const row = { ...m.data };
+    delete row.updated_at;
+    const ins = await userDb.from(table).insert(row).select().maybeSingle();
     if (ins.error) {
       // Unique-violation ⇒ the row already exists (a create racing an existing row).
       if (ins.error.code === '23505') return conflictFor(userDb, table, rowId, m.id);

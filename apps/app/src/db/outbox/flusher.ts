@@ -59,6 +59,39 @@ const toMutation = (e: OutboxEntry): OutboxMutation => ({
   ...(e.dependsOn ? { dependsOn: e.dependsOn } : {}),
 });
 
+/** Which row a write targets — two writes with the same key are edits of one row. */
+const rowKey = (e: OutboxEntry): string => `${e.entity}:${String(e.data.id)}`;
+
+/**
+ * After `sent` landed as `serverVersion`, move the queued edit that was made on top of
+ * it onto that version. The edit's baseVersion is the LOCAL stamp `sent` carried (the
+ * server never saw it), so without this it would conflict with our own earlier write.
+ * Only an exact match is moved: an edit based on anything else keeps its own version,
+ * so a real clash with another user is still detected. Returns whether a newer edit of
+ * the row is still queued.
+ */
+async function rebaseSuccessor(outbox: Outbox, sent: OutboxEntry, serverVersion: unknown): Promise<boolean> {
+  const later = (await outbox.all()).filter(
+    (e) => e.seq > sent.seq && e.status !== 'conflict' && rowKey(e) === rowKey(sent),
+  );
+  if (typeof serverVersion === 'string') {
+    const next = later.find((e) => e.baseVersion !== undefined && e.baseVersion === sent.data.updated_at);
+    if (next) await outbox.enqueue({ ...toMutation(next), baseVersion: serverVersion });
+  }
+  return later.length > 0;
+}
+
+/**
+ * Put writes that were in flight when the app was killed back in the queue; nothing else
+ * ever leaves `sending`. Safe to resend: the id is the server's idempotency key. Call
+ * once when a writer starts, before its first flush.
+ */
+export async function requeueInterrupted(outbox: Outbox): Promise<number> {
+  const stuck = (await outbox.all()).filter((e) => e.status === 'sending');
+  for (const e of stuck) await outbox.enqueue(toMutation(e));
+  return stuck.length;
+}
+
 const EMPTY: FlushSummary = { sent: 0, applied: 0, conflicts: 0, failed: 0, deadLettered: 0 };
 
 /**
@@ -82,11 +115,20 @@ export async function flushOnce(
   if (candidates.length === 0) return { ...EMPTY };
 
   // Everything still owed to the server (acked entries are already gone from the outbox).
-  const owed = new Set((await outbox.all()).map((e) => e.id));
+  const queued = await outbox.all();
+  const owed = new Set(queued.map((e) => e.id));
+  // One write per row per batch: a later edit waits until the earlier one has landed and
+  // been given its server version (rebaseSuccessor). drain() picks it up on the next pass.
+  const firstOwedForRow = new Map<string, string>();
+  for (const e of queued) {
+    if (e.status !== 'conflict' && !firstOwedForRow.has(rowKey(e))) firstOwedForRow.set(rowKey(e), e.id);
+  }
   const accepted = new Set<string>();
   const batch: OutboxEntry[] = [];
   for (const c of candidates) {
-    const heldBack = (c.dependsOn ?? []).some((d) => owed.has(d) && !accepted.has(d));
+    const heldBack =
+      firstOwedForRow.get(rowKey(c)) !== c.id ||
+      (c.dependsOn ?? []).some((d) => owed.has(d) && !accepted.has(d));
     if (heldBack) continue;
     batch.push(c);
     accepted.add(c.id);
@@ -121,13 +163,16 @@ export async function flushOnce(
     }
     switch (r.status) {
       case 'applied':
-      case 'duplicate':
-        if (r.status === 'applied' && e.op === 'upsert' && r.row && opts.reconcile) {
+      case 'duplicate': {
+        // Never put an older server row over a newer edit that is still queued locally.
+        const superseded = await rebaseSuccessor(outbox, e, r.row?.updated_at);
+        if (r.status === 'applied' && e.op === 'upsert' && r.row && opts.reconcile && !superseded) {
           await opts.reconcile(e.entity, r.row as Row);
         }
         await outbox.markAcked(e.id);
         summary.applied += 1;
         break;
+      }
       case 'conflict':
       case 'forbidden':
         // Keep the server's current row so the UI can offer keep-server / keep-mine.

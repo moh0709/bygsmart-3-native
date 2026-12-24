@@ -5,6 +5,7 @@ import {
   flushOnce,
   drain,
   computeBackoffMs,
+  requeueInterrupted,
   type MutationResult,
   type MutationTransport,
 } from './flusher';
@@ -179,6 +180,113 @@ describe('flushOnce', () => {
     const dead = await outbox.get('a');
     expect(dead?.status).toBe('conflict');
     expect(dead?.lastError).toContain('dead-lettered');
+  });
+});
+
+describe('several edits to one row before it syncs', () => {
+  // A fake server with the real optimistic-concurrency rule: a create needs no version,
+  // an update only lands when baseVersion equals the row's current updated_at.
+  const server = () => {
+    const rows = new Map<string, Record<string, unknown>>();
+    let tick = 0;
+    const transport = new FakeTransport((batch) =>
+      batch.map((m): MutationResult => {
+        const id = String(m.data.id);
+        const cur = rows.get(id);
+        if (m.baseVersion !== undefined && cur?.updated_at !== m.baseVersion) {
+          return { id: m.id, status: 'conflict', row: cur };
+        }
+        const row = { ...cur, ...m.data, updated_at: `server-${++tick}` };
+        if (m.op === 'delete') rows.delete(id);
+        else rows.set(id, row);
+        return { id: m.id, status: 'applied', row };
+      }),
+    );
+    return { rows, transport };
+  };
+
+  let outbox: InMemoryOutbox;
+  beforeEach(() => {
+    outbox = new InMemoryOutbox(() => T0);
+  });
+
+  /** What upsertRow enqueues: the row stamped locally, based on the previous local stamp. */
+  const edit = (id: string, stamp: string, base: string | undefined, title: string) =>
+    outbox.enqueue({
+      id,
+      entity: 'tasks',
+      op: 'upsert',
+      data: { id: 'r1', title, updated_at: stamp },
+      ...(base ? { baseVersion: base } : {}),
+    });
+
+  it('create + two edits all land, in order, without conflicting with each other', async () => {
+    await edit('m1', 'local-1', undefined, 'first');
+    await edit('m2', 'local-2', 'local-1', 'second');
+    await edit('m3', 'local-3', 'local-2', 'third');
+    const { rows, transport } = server();
+
+    const s = await drain(outbox, transport, { now: () => T0 });
+
+    expect(s).toMatchObject({ applied: 3, conflicts: 0 });
+    expect(await outbox.size()).toBe(0);
+    expect(rows.get('r1')?.title).toBe('third');
+  });
+
+  it('create + delete lands the delete', async () => {
+    await edit('m1', 'local-1', undefined, 'first');
+    await outbox.enqueue({ id: 'm2', entity: 'tasks', op: 'delete', data: { id: 'r1' }, baseVersion: 'local-1' });
+    const { rows, transport } = server();
+
+    const s = await drain(outbox, transport, { now: () => T0 });
+
+    expect(s).toMatchObject({ applied: 2, conflicts: 0 });
+    expect(rows.has('r1')).toBe(false);
+  });
+
+  it('does not reconcile an older edit over a newer queued one', async () => {
+    await edit('m1', 'local-1', undefined, 'first');
+    await edit('m2', 'local-2', 'local-1', 'second');
+    const { transport } = server();
+    const reconcile = vi.fn(async () => {});
+
+    await drain(outbox, transport, { now: () => T0, reconcile });
+
+    expect(reconcile).toHaveBeenCalledTimes(1);
+    expect(reconcile).toHaveBeenCalledWith('tasks', expect.objectContaining({ title: 'second' }));
+  });
+
+  it('still conflicts when someone else changed the row', async () => {
+    await edit('m1', 'local-1', 'server-old', 'mine');
+    const { rows, transport } = server();
+    rows.set('r1', { id: 'r1', title: 'theirs', updated_at: 'server-new' });
+
+    const s = await drain(outbox, transport, { now: () => T0 });
+
+    expect(s).toMatchObject({ applied: 0, conflicts: 1 });
+    expect(rows.get('r1')?.title).toBe('theirs');
+  });
+
+  it('requeues writes that were in flight when the app was killed', async () => {
+    await edit('m1', 'local-1', undefined, 'first');
+    await edit('m2', 'local-2', 'local-1', 'second');
+    await outbox.markSending(['m1']); // killed here, no reply ever processed
+    const { rows, transport } = server();
+
+    expect((await drain(outbox, transport, { now: () => T0 })).sent).toBe(0);
+    expect(await requeueInterrupted(outbox)).toBe(1);
+    await drain(outbox, transport, { now: () => T0 });
+
+    expect(await outbox.size()).toBe(0);
+    expect(rows.get('r1')?.title).toBe('second');
+  });
+
+  it('sends edits to different rows together', async () => {
+    await outbox.enqueue(mut('a'));
+    await outbox.enqueue(mut('b'));
+    const { transport } = server();
+    await flushOnce(outbox, transport, { now: () => T0 });
+    expect(transport.batches[0]).toHaveLength(2);
   });
 });
 

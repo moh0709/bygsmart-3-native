@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { HydrationState, Repository } from '../contract';
 import type { Outbox } from '../outbox/contract';
 import { hydrate, pullEntity, type PullSource } from '../puller';
-import { drain, type MutationTransport } from '../outbox/flusher';
+import { drain, requeueInterrupted, type MutationTransport } from '../outbox/flusher';
 import { createHttpMutationTransport } from '../outbox/httpTransport';
 import { createHttpPullSource } from './httpPullSource';
 import { openDatabase } from './open';
@@ -43,6 +43,8 @@ export interface SyncState {
   status: SyncStatus;
   /** Writes still queued for the server. */
   pending: number;
+  /** Of those, how many the last attempt could not land (they are retried). */
+  failed: number;
   lastError?: string;
 }
 
@@ -75,7 +77,7 @@ const DataContext = createContext<DataContextValue>({
   hydration: { ready: false, progress: 0 },
   label: '',
   userId: null,
-  sync: { status: 'offline', pending: 0 },
+  sync: { status: 'offline', pending: 0, failed: 0 },
   syncNow: () => {},
   conflicts: [],
   resolveConflict: () => {},
@@ -100,12 +102,13 @@ export function RepositoryProvider({
   const [outbox, setOutbox] = useState<Outbox | null>(null);
   const [label, setLabel] = useState('');
   const [hydration, setHydration] = useState<HydrationState>({ ready: false, progress: 0 });
-  const [sync, setSync] = useState<SyncState>({ status: 'offline', pending: 0 });
+  const [sync, setSync] = useState<SyncState>({ status: 'offline', pending: 0, failed: 0 });
   const [conflicts, setConflicts] = useState<ConflictInfo[]>([]);
   const [mediaPending, setMediaPending] = useState(0);
   const [isWriter, setIsWriter] = useState(true);
   const started = useRef(false);
   const writerRef = useRef(true); // read synchronously inside runSync
+  const recovered = useRef(false); // interrupted sends requeued for this writer's tenure
   const channelRef = useRef<ChangeChannel | null>(null);
   const electionRef = useRef<WriterElection | null>(null);
 
@@ -126,6 +129,10 @@ export function RepositoryProvider({
     if (!writerRef.current) return;
     setSync((s) => ({ ...s, status: 'syncing' }));
     try {
+      if (!recovered.current) {
+        recovered.current = true;
+        await requeueInterrupted(e.outbox);
+      }
       // Push local writes first, then pull server truth (so our own writes come back
       // authoritative), applying upserts into the store on the way in.
       await drain(e.outbox, r.transport, {
@@ -151,8 +158,9 @@ export function RepositoryProvider({
         },
       });
 
-      setSync({ status: 'idle', pending: await e.outbox.size() });
-      setConflicts(listConflicts(await e.outbox.all()));
+      const queue = await e.outbox.all();
+      setSync({ status: 'idle', pending: queue.length, failed: queue.filter((x) => x.status === 'failed').length });
+      setConflicts(listConflicts(queue));
       setMediaPending(await e.media.pendingCount());
       // Tell follower tabs the shared store changed so they re-read it.
       channelRef.current?.broadcast();
@@ -217,6 +225,7 @@ export function RepositoryProvider({
     setIsWriter(election.isLeader());
     const offElection = election.onChange((leader) => {
       writerRef.current = leader;
+      if (leader) recovered.current = false; // the previous writer may have died mid-send
       if (alive) setIsWriter(leader);
       if (leader) void runSync(); // a promoted follower starts syncing immediately
     });
@@ -267,7 +276,7 @@ export function RepositoryProvider({
       }
 
       if (config && alive) {
-        setSync({ status: 'idle', pending: await opened.outbox.size() });
+        setSync({ status: 'idle', pending: await opened.outbox.size(), failed: 0 });
         setMediaPending(await opened.media.pendingCount());
         // Gentle background loop so queued writes leave and server changes arrive.
         timer = setInterval(() => void runSync(), 8000);

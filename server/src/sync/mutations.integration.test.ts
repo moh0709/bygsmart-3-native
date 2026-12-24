@@ -62,6 +62,17 @@ const auth = () => `Bearer ${signJwt(U)}`;
     expect(res.body.results[0].row.id).toBe(pid);
   });
 
+  it('stamps a create with server time, so other devices past that cursor still get it', async () => {
+    // A row made offline carries the device clock. Stored as is, it would sort before
+    // cursors that have already moved on, and never be pulled.
+    const madeOffline = '2020-01-01T00:00:00.000Z';
+    const res = await post([
+      { id: randomUUID(), entity: 'projects', op: 'upsert', data: { id: randomUUID(), name: 'Offline', owner_id: U, updated_at: madeOffline } },
+    ]).expect(200);
+    expect(res.body.results[0].status).toBe('applied');
+    expect(Date.now() - Date.parse(res.body.results[0].row.updated_at)).toBeLessThan(60_000);
+  });
+
   it('replays idempotently — same mutation id does not double-apply', async () => {
     const mid = randomUUID();
     const pid = randomUUID();
