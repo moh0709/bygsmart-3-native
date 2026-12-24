@@ -69,7 +69,11 @@ export function IconBubble({ icon, tone = 'brand', size = 40 }: IconBubbleProps)
         end={{ x: 1, y: 1 }}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
       />
-      <Icon name={icon} size={glyph} tint="#FFFFFF" />
+      {/* Positioned, so it paints above the absolute gradient: on web a bare <svg> is
+          unpositioned and would be covered by it. */}
+      <View style={{ position: 'relative', zIndex: 1 }}>
+        <Icon name={icon} size={glyph} tint="#FFFFFF" />
+      </View>
     </View>
   );
 }
