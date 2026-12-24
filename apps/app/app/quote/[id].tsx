@@ -6,5 +6,12 @@ import { QuoteDetailScreen } from '../../src/screens/QuoteDetailScreen';
 export default function QuoteDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  return <QuoteDetailScreen key={String(id)} quoteId={String(id)} onBack={() => router.navigate('/quotes' as Href)} />;
+  return (
+    <QuoteDetailScreen
+      key={String(id)}
+      quoteId={String(id)}
+      onBack={() => router.navigate('/quotes' as Href)}
+      onOpenCompany={(companyId) => router.navigate(`/company?id=${companyId}` as Href)}
+    />
+  );
 }

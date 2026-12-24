@@ -28,6 +28,7 @@ export const ICON_NAMES = [
   'trendingUp',
   'lock',
   'key',
+  'building',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

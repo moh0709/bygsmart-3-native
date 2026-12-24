@@ -20,6 +20,7 @@ import {
 } from '@bygsmart/ui';
 import { useTranslation } from '@bygsmart/i18n';
 import { useData, useLiveList, useWrite, newMutationId } from '../db/react';
+import { myCompanies } from './company';
 import { projectSummaries } from './selectors';
 
 export interface ProjectsScreenProps {
@@ -47,6 +48,7 @@ export function ProjectsScreen({ onOpenProject }: ProjectsScreenProps = {}): Rea
   const { hydration, userId } = useData();
   const projects = useLiveList('projects');
   const tasks = useLiveList('tasks');
+  const companies = myCompanies(useLiveList('organizations'), useLiveList('organization_members'), userId);
   const write = useWrite();
   const summaries = projectSummaries(projects, tasks);
 
@@ -58,6 +60,9 @@ export function ProjectsScreen({ onOpenProject }: ProjectsScreenProps = {}): Rea
       name: `${t('projects.defaultName')} ${n}`,
       status: 'I gang',
       ...(userId ? { owner_id: userId } : {}),
+      // Set here so a quote on the project has a sender before the first sync. With several
+      // companies the server picks the active one.
+      ...(companies.length === 1 ? { org_id: companies[0]!.company.id } : {}),
     });
   };
 

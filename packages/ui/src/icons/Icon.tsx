@@ -158,6 +158,16 @@ const ICONS: Record<IconName, ReactNode> = {
   key: (
     <Path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
   ),
+  building: (
+    <Fragment>
+      <Path d="M5 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16" />
+      <Path d="M16 10h2a2 2 0 0 1 2 2v9" />
+      <Line x1="3" y1="21" x2="21" y2="21" />
+      <Line x1="9" y1="8" x2="12" y2="8" />
+      <Line x1="9" y1="12" x2="12" y2="12" />
+      <Line x1="9" y1="16" x2="12" y2="16" />
+    </Fragment>
+  ),
 };
 
 export interface IconProps {

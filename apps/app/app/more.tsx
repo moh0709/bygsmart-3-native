@@ -20,6 +20,8 @@ import { useTranslation } from '@bygsmart/i18n';
 import type { StorageTier } from '@bygsmart/core';
 import { useOptionalSession } from '@bygsmart/api-client';
 import { useStorageCapabilities } from '../src/capabilities/useStorageCapabilities';
+import { useData, useLiveList } from '../src/db/react';
+import { myCompanies } from '../src/screens/company';
 import { moduleNav } from '../src/registry/nav';
 
 /** Modules that are not in the phone's bottom bar. On wider screens the rail has them. */
@@ -43,29 +45,56 @@ function ModulesCard() {
   );
 }
 
-/** Identity card — avatar + name + email, when signed in (the 2.1 settings top block). */
+/** The way into Firmaoplysninger. It names the company, so a user in two sees which. */
+function CompanyRow() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { userId } = useData();
+  const companies = myCompanies(useLiveList('organizations'), useLiveList('organization_members'), userId);
+  return (
+    <ListItem
+      title={t('company.title')}
+      subtitle={companies.map((c) => String(c.company.name)).join(', ') || undefined}
+      leading={<IconBubble icon="building" tone="brand" size={36} />}
+      trailing={<Text variant="title" color="textTertiary">›</Text>}
+      onPress={() => router.navigate('/company' as Href)}
+    />
+  );
+}
+
+/** Who you are and who you work for: avatar + name + email when signed in, then the company. */
 function ProfileCard() {
   const auth = useOptionalSession();
   const user = auth?.user;
-  if (!user) return null;
+  if (!user) {
+    return (
+      <Card>
+        <CompanyRow />
+      </Card>
+    );
+  }
   const name = (user.user_metadata?.name as string | undefined) ?? undefined;
   const email = user.email ?? '';
   const primary = name || email;
   return (
     <Card>
-      <HStack gap="md" align="center">
-        <Avatar name={primary} />
-        <VStack gap="none" style={{ flex: 1 }}>
-          <Text variant="heading" numberOfLines={1}>
-            {primary}
-          </Text>
-          {name && email ? (
-            <Text variant="caption" color="textSecondary" numberOfLines={1}>
-              {email}
+      <VStack gap="sm">
+        <HStack gap="md" align="center">
+          <Avatar name={primary} />
+          <VStack gap="none" style={{ flex: 1 }}>
+            <Text variant="heading" numberOfLines={1}>
+              {primary}
             </Text>
-          ) : null}
-        </VStack>
-      </HStack>
+            {name && email ? (
+              <Text variant="caption" color="textSecondary" numberOfLines={1}>
+                {email}
+              </Text>
+            ) : null}
+          </VStack>
+        </HStack>
+        <Divider />
+        <CompanyRow />
+      </VStack>
     </Card>
   );
 }

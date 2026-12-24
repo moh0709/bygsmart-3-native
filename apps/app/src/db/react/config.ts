@@ -10,6 +10,7 @@ export function readSyncBaseUrl(): string | null {
 /** Entities the current screens pull. Full 23-entity hydration comes with more screens. */
 export const SYNC_ENTITIES = [
   'organizations', // the letterhead on a quote PDF (RLS: the user's own companies)
+  'organization_members', // which of them the user may edit (RLS: owner or admin)
   'projects',
   'project_resources', // who may edit a project's quotes (RLS: owner or manager)
   'tasks',

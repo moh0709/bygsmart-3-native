@@ -43,8 +43,11 @@ function Shell() {
   const pathname = usePathname();
   const { t } = useTranslation();
   const nav = useMemo(() => buildNav(t), [t]);
-  // Detail pages keep their list highlighted (/quote/x → /quotes, /project/x → /projects).
-  const section = pathname.replace(/^\/(quote|project)\/.*$/, '/$1s');
+  // Detail pages keep their list highlighted (/quote/x → /quotes, /project/x → /projects),
+  // and the settings pages keep Mere, which is where they are.
+  const section = pathname
+    .replace(/^\/(quote|project)\/.*$/, '/$1s')
+    .replace(/^\/(company|change-password|mfa-enroll)$/, '/more');
   const activeKey = nav.find((n) => n.route === section)?.key ?? 'index';
   return (
     <NavShell

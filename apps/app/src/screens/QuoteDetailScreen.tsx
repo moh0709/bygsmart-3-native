@@ -24,6 +24,7 @@ import {
 import { useTranslation } from '@bygsmart/i18n';
 import { useData, useLiveList, useLiveRow, useWrite, newMutationId } from '../db/react';
 import type { Row } from '../db';
+import { companyGap, myCompanies } from './company';
 import { isCalendarDate, parseDanishNumber } from './selectors';
 import {
   LINE_KINDS,
@@ -50,13 +51,22 @@ const tabular = { fontVariant: ['tabular-nums' as const] };
 
 type LineFields = { kind: LineKind; description: string; quantity: number; unit: string | null; unit_price: number; line_total: number };
 
-export function QuoteDetailScreen({ quoteId, onBack }: { quoteId: string; onBack?: () => void }): React.JSX.Element {
+export function QuoteDetailScreen({
+  quoteId,
+  onBack,
+  onOpenCompany,
+}: {
+  quoteId: string;
+  onBack?: () => void;
+  onOpenCompany?: (companyId: string) => void;
+}): React.JSX.Element {
   const { t } = useTranslation();
   const theme = useTheme();
   const { hydration, userId } = useData();
   const quote = useLiveRow('quotations', quoteId);
   const project = useLiveRow('projects', quote ? String(quote.project_id) : null);
   const company = useLiveRow('organizations', project?.org_id ? String(project.org_id) : null);
+  const members = useLiveList('organization_members');
   const resources = useLiveList('project_resources');
   const allLines = useLiveList('quotation_line_items');
   const write = useWrite();
@@ -87,6 +97,9 @@ export function QuoteDetailScreen({ quoteId, onBack }: { quoteId: string; onBack
   const editable = mayWrite && isQuoteEditable(quote);
   // Sending locks the quote, so it waits until an open form is saved or cancelled.
   const canFinish = editable && editing === null && !editingInfo;
+  // Only worth saying before the quote is sent, and to someone who can do something about it.
+  const senderGap =
+    editable && company && myCompanies([company], members, userId)[0]?.canEdit ? companyGap(company) : 'none';
 
   const saveQuote = (patch: Record<string, unknown>, nextLines: Row[] = lines): Promise<unknown> => {
     const next: Row = { ...quote, ...patch };
@@ -133,7 +146,17 @@ export function QuoteDetailScreen({ quoteId, onBack }: { quoteId: string; onBack
         {/* The PDF prints what is saved, so it waits while a form is open. */}
         {project && lines.length > 0 && editing === null && !editingInfo ? (
           company ? (
-            <PdfActions input={quotePdfInput(quote, lines, project, company)} />
+            <VStack gap="sm">
+              <PdfActions input={quotePdfInput(quote, lines, project, company)} />
+              {senderGap !== 'none' && onOpenCompany ? (
+                <HStack justify="space-between" align="center" gap="sm">
+                  <Text variant="label" color="warningStrong" style={{ flex: 1 }}>
+                    {t(`company.gap.${senderGap}`)}
+                  </Text>
+                  <Button title={t('company.complete')} variant="ghost" size="sm" onPress={() => onOpenCompany(company.id)} />
+                </HStack>
+              ) : null}
+            </VStack>
           ) : (
             <Text variant="label" color="textSecondary">
               {t(project.org_id ? 'quotes.pdf.companyMissing' : 'quotes.pdf.noCompany')}
